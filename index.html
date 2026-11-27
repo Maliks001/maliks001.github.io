@@ -448,8 +448,8 @@
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>Does an application need the generated screens?</h3><p>No. The getting-started sample is a console app that calls the gate. Screens come with Deedwork.Core.Web, and a list may take a view of its own.</p></div>
           <div class="faq__item"><h3>Who styles the application's screens?</h3><p>The application. Screens use Tailwind and Basecoat classes; your build runs the Tailwind CLI 4.x, and the package ships the list of classes it uses.</p></div>
-          <div class="faq__item"><h3>Can the framework's analyzers be turned off?</h3><p>Yes, with DeedworkAnalyzers set to false, but the source generators stop too, so the first build fails, and a hosted app with handlers from that assembly refuses to start.</p></div>
-          <div class="faq__item"><h3>Are the framework's packages signed?</h3><p>No. The assemblies have no strong name. Internal members are not part of the public contract and can change between versions without notice.</p></div>
+          <div class="faq__item"><h3>Can the framework's analyzers be turned off?</h3><p>A single rule, yes: set its severity in .editorconfig (for example <code>dotnet_diagnostic.<wbr>DW005.<wbr>severity = none</code>), as with any Roslyn analyzer. All of them, only in a project that holds no handlers, requests or database contexts, such as an Aspire AppHost: <code>&lt;DeedworkAnalyzers&gt;<wbr>false<wbr>&lt;/DeedworkAnalyzers&gt;</code> also turns off the source generators the framework needs, so a hosted app with handlers in such a project does not start.</p></div>
+          <div class="faq__item"><h3>Are the framework's packages signed?</h3><p>The packages are not author-signed; nuget.org adds its own repository signature to every package it hosts. The assemblies have no strong name, which modern .NET does not require.</p></div>
           <div class="faq__item"><h3>Is there help for AI coding tools?</h3><p>A Claude Code plugin carries the skill documents. Each developer installs it once with claude plugin install deedwork@deedwork.</p></div>
                   </div>
       </div>
