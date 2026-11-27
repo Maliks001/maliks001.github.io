@@ -1,0 +1,130 @@
+/* The book page: the catalog page's colours, the dark theme follows the system. No text under 13px.
+   Box strokes keep the edge colours; text on a coloured fill uses a darker "text" token so that it stays at 4.5:1 or more. SVG text takes its
+   colour from `color` (fill: currentColor) so that the screen standard's measures read the colour it is painted with. */
+:root{--background:#fff;--foreground:#1b1f24;--muted-foreground:#5b6470;--line:#d8dde3;--panel:#f6f8fa;--band:#e9edf2;--card:#fff;
+--command:#e8f0fe;--command-edge:#3b6fd8;--command-text:#2d5ec0;--query:#e6f6f7;--query-edge:#1c7c84;--query-text:#17696f;
+--event:#fff4e0;--event-edge:#c77d0a;--state:#1f6e43;--auto:#f3e8fd;--auto-edge:#8e44ad;--auto-text:#7d3a99;
+--warn:#b54708;--warn-bg:#fffaeb;--focus:#d6336c;--run:#24692a;--skip:#a33f06;--ok-bg:#e8f5ec;--no:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--background:#121417;--foreground:#e6e8eb;--muted-foreground:#9aa3ad;--line:#2b3138;
+--panel:#171b20;--band:#20262d;--card:#1a1e23;--command:#1b2a44;--command-edge:#7aa2f7;--command-text:#7aa2f7;--query:#11292b;--query-edge:#5cc6cf;--query-text:#5cc6cf;
+--event:#3a2c14;--event-edge:#e0a33c;--state:#6fcf97;--auto:#2c1d3a;--auto-edge:#c39bd3;--auto-text:#c39bd3;--warn:#f79009;--warn-bg:#2a2012;
+--focus:#f783ac;--run:#6fcf97;--skip:#f5a454;--ok-bg:#16291d;--no:#ff8a80}}
+:root[data-theme="dark"]{--background:#121417;--foreground:#e6e8eb;--muted-foreground:#9aa3ad;--line:#2b3138;
+--panel:#171b20;--band:#20262d;--card:#1a1e23;--command:#1b2a44;--command-edge:#7aa2f7;--command-text:#7aa2f7;--query:#11292b;--query-edge:#5cc6cf;--query-text:#5cc6cf;
+--event:#3a2c14;--event-edge:#e0a33c;--state:#6fcf97;--auto:#2c1d3a;--auto-edge:#c39bd3;--auto-text:#c39bd3;--warn:#f79009;--warn-bg:#2a2012;
+--focus:#f783ac;--run:#6fcf97;--skip:#f5a454;--ok-bg:#16291d;--no:#ff8a80}
+*{box-sizing:border-box}
+html{background:var(--background)}
+body{margin:0;padding:20px 24px 48px;background:var(--background);color:var(--foreground);font:14px/1.5 system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 10px}h3{font-size:14px;margin:18px 0 6px}
+p{margin:0}.muted{color:var(--muted-foreground)}small{font-size:13px}
+.who-all{border-left:3px solid var(--command-edge);border-radius:4px;background:var(--panel);padding:6px 10px;margin-top:10px;font-size:13px;max-width:90ch}
+.warnbox{border:1px solid var(--warn);border-left-width:4px;border-radius:8px;background:var(--warn-bg);padding:8px 12px;margin-top:12px}
+.warnbox h2{margin:0 0 4px;font-size:14px}.warnbox ul{margin:0;padding-left:18px}
+.toc ol{display:flex;flex-wrap:wrap;gap:6px 8px;list-style:none;margin:0;padding:0;counter-reset:ch}
+.toc li{border:1px solid var(--line);border-radius:8px;padding:2px 10px;background:var(--panel);counter-increment:ch}
+.toc li::before{content:counter(ch) ". ";color:var(--muted-foreground)}
+.toc a{text-decoration:none;font-weight:600}.toc a:hover{text-decoration:underline}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;padding:0;margin:14px 0 8px;font-size:13px;color:var(--muted-foreground)}
+.legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid}
+.legend .cmd .sw{background:var(--command);border-color:var(--command-edge)}.legend .query .sw{background:var(--query);border-color:var(--query-edge)}
+.legend .ev .sw{background:var(--event);border-color:var(--event-edge)}.legend .auto .sw{background:var(--auto);border-color:var(--auto-edge)}
+.legend .branch .sw{background:var(--command);border:2px dashed var(--warn)}.legend .other .sw{background:var(--card);border:1px dashed var(--muted-foreground)}
+/* Chapters one under the other: each a card whose boxes scroll sideways in their own container; the page does not. */
+.board{display:flex;flex-direction:column;gap:12px;max-width:100%}
+.chapter{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.chapter>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.chapter>summary::-webkit-details-marker{display:none}
+.chapter>summary .spine{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:15px}
+.chapter>summary .spine::before{content:"▾";color:var(--muted-foreground)}
+.chapter:not([open])>summary .spine::before{content:"▸"}
+.chapter .sum{font-size:13px;color:var(--muted-foreground);max-width:90ch}
+.chapter:not([open])>summary .sum{display:none}
+/* The board scrolls in its own box; its hint shows only while the box scrolls (CSS scroll-state container query, Chrome 133+; the page has no
+   script). The hint stays at the box's left edge while the boxes scroll (rule book's layout rule 05, developer pages). */
+.scroll{display:grid;grid-template-columns:max-content max-content;overflow-x:auto;max-width:100%;border-top:1px solid var(--line);container-type:scroll-state}
+.scroll-hint{display:none;grid-column:1/-1;justify-self:start;position:sticky;left:0;z-index:3;margin:0;padding:4px 12px 0;font-size:13px;color:var(--muted-foreground)}
+@container scroll-state(scrollable:inline){.scroll-hint{display:block}}
+/* row names stay visible while the boxes scroll; their heights follow the board's grid (BookBoard: a 24px head, then 88, 136, 136 and the rest, 140) */
+.rows{position:sticky;left:0;z-index:2;flex:none;width:92px;background:var(--panel);border-right:1px solid var(--line);padding-top:24px}
+.rows .r{font-size:13px;font-weight:600;color:var(--muted-foreground);padding:6px 8px;line-height:1.3;display:flex;align-items:center}
+.rows .auth{height:88px}.rows .actor{height:136px}.rows .op{height:136px}.rows .ev{height:140px}
+/* lanes alternate two grounds (rule book's diagram rule 07): the second and fourth lane on --band, in the heading and across the board (BookBoard.Bands, drawn first) */
+.rows .actor,.rows .ev{background:var(--band)}
+.board-svg .band{fill:var(--band)}
+.board-svg{display:block;max-width:none}
+/* The board as an ordered list (rule book's diagram rule 06): folded under the board on a wide screen; on a narrow one instead of the board, always open. */
+.as-list{border-top:1px solid var(--line);padding:6px 12px;font-size:14px}
+.as-list>summary{cursor:pointer;color:var(--muted-foreground)}
+.book-list{margin:6px 0 4px;padding-left:0;list-style:none}   /* the column number is in the item's text */.book-list li{margin:2px 0;overflow-wrap:anywhere}
+@media (max-width:48rem){.scroll{display:none}.as-list>summary{display:none}.as-list::details-content{content-visibility:visible;display:block}}
+.notes{margin:0;padding:8px 12px 12px 30px;font-size:13px;border-top:1px solid var(--line)}
+.group{border-top:1px solid var(--line)}
+.ghead{padding:8px 12px;font-weight:600;font-size:14px}
+.empty{font-size:13px;color:var(--muted-foreground);border:1px dashed var(--line);border-radius:8px;padding:10px;margin:0 12px 12px;background:var(--card)}
+/* SVG boxes */
+.board-svg text{color:var(--foreground);fill:currentColor;font:13px system-ui,sans-serif}
+.board-svg .k{font-weight:600;letter-spacing:.03em;color:var(--muted-foreground)}
+.board-svg .k.cmd{color:var(--command-text)}.board-svg .k.query,.board-svg .k.view{color:var(--query-text)}.board-svg .k.auto{color:var(--auto-text)}
+.board-svg .strong{font-weight:600}.board-svg .muted{color:var(--muted-foreground)}.board-svg .it{font-style:italic}
+.board-svg .mono{font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.board-svg .state{font-weight:600;color:var(--state)}
+.board-svg .run{color:var(--run);font-weight:600}.board-svg .skip{color:var(--skip)}
+.board-svg .link{color:var(--command-text);text-decoration:underline}
+.board-svg .colno{color:var(--muted-foreground);font-weight:600}
+.board-svg .branchtag{color:var(--warn);font-weight:600}
+.box{stroke-width:1.5}
+.box.auth{fill:var(--card);stroke:var(--line);stroke-dasharray:4 3}
+/* the declaration and a verified example disagree (user decision 2026-11-25): the warning colour */
+.box.auth.conflict{stroke:var(--warn);stroke-width:2}
+.box.actor{fill:var(--card);stroke:var(--line)}
+.box.actor.auto{fill:var(--auto);stroke:var(--auto-edge)}
+.box.actor.view{fill:var(--query);stroke:var(--query-edge)}
+.box.op.cmd{fill:var(--command);stroke:var(--command-edge)}
+.box.op.cmd.branch{stroke:var(--warn);stroke-width:2;stroke-dasharray:6 4}
+.box.op.query{fill:var(--query);stroke:var(--query-edge)}
+.box.op.other{fill:var(--card);stroke:var(--muted-foreground);stroke-dasharray:5 4}
+.box.ev{fill:var(--event);stroke:var(--event-edge)}
+.box.reads{fill:var(--card);stroke:var(--query-edge);stroke-dasharray:4 3}
+.box.frame{fill:var(--card);stroke:var(--event-edge);stroke-dasharray:6 4}
+.box.none{fill:var(--card);stroke:var(--line);stroke-dasharray:2 3}
+.arrow{fill:none;stroke:var(--muted-foreground);stroke-width:1.5}.arrow.auto{stroke:var(--auto-edge);stroke-dasharray:5 3}
+.arrow.back{stroke:var(--warn);stroke-dasharray:4 3}
+.arrowhead{fill:var(--muted-foreground)}
+.divider{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:3 4}
+.board-svg a{cursor:pointer}.board-svg a:hover .box{stroke-width:2.5}
+.board-svg a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.board-svg a:focus-visible .box{stroke:var(--focus);stroke-width:3}
+/* Readable listing */
+.dump h3{border-top:1px solid var(--line);padding-top:12px}
+.dump ol.cols{padding-left:22px}.dump ol.cols>li{margin:8px 0}
+.dump dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 12px;margin:0;font-size:14px}
+.dump dt{color:var(--muted-foreground)}.dump dd{margin:0;overflow-wrap:anywhere}
+.dump code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+ul.rules{list-style:none;margin:0;padding:0}ul.rules code{border:1px solid var(--command-edge);color:var(--command-text);border-radius:4px;padding:0 5px;margin-right:6px}
+/* rule marks and verified examples (user decision 2026-11-24): green "has an example", muted "no example"; three lines per example, a query's rows as a table */
+ul.rules .has{color:var(--run);background:var(--ok-bg);border-radius:4px;padding:0 5px;font-size:13px;white-space:nowrap}
+ul.rules .none{color:var(--muted-foreground);font-size:13px;white-space:nowrap}
+/* a waived rule: its example is on another operation, linked to that rule line (user decision 2026-11-25) */
+ul.rules .on{color:var(--command-text);font-size:13px;white-space:nowrap;text-decoration:underline}
+/* verified access lines under "who can do it" (user decisions 2026-11-25): a coloured mark, the person in bold; each line is a test */
+.dump ul.verified{list-style:none;margin:4px 0 0;padding:0;font-size:13px}.dump ul.verified li{margin:2px 0}
+.dump ul.verified .ok{color:var(--run);font-weight:600}.dump ul.verified .no{color:var(--no);font-weight:600}
+/* a subscriber's notices in the listing (user decisions 2026-11-25): the notice's display name, its lines and branches, then its examples */
+.dump .recv{margin:6px 0 10px}.dump .recv h4,.dump .recv h5{font-size:14px;margin:8px 0 2px}
+.dump .ex{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0;font-size:13px;display:grid;gap:2px}
+.dump .ex .ext{margin:0;font-weight:600;color:var(--foreground);overflow-wrap:anywhere}
+.dump .ex b{font-weight:600;color:var(--muted-foreground);display:inline-block;min-width:68px;margin-right:6px}
+.dump .ex table{border-collapse:collapse;font-size:13px;margin-top:4px;display:block;max-width:100%;overflow-x:auto}
+.dump .ex th,.dump .ex td{text-align:left;padding:4px 10px;border-bottom:1px solid var(--line)}
+@media (max-width:600px){body{padding:16px 16px 40px}.rows{width:76px}.rows .r{padding:6px}.dump dl{grid-template-columns:1fr}.dump dt{margin-top:4px}}
+@media print{.scroll{overflow:visible}.board-svg{max-width:100%;height:auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* The exported copy (static files): the header line under the title (app, version, back to the languages) and the root's language chooser. */
+.copy{margin:0 0 6px}
+.langs{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px;max-width:32rem}
+.langs a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--foreground);text-decoration:none}
+.langs a:hover{background:var(--panel)}
+.langs b{display:block;font-size:15px}.langs span{color:var(--muted-foreground)}

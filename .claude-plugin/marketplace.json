@@ -1,0 +1,16 @@
+{
+   "metadata" : {
+      "description" : "Deedwork framework: skills that teach AI coding tools to write correct Deedwork code"
+   },
+   "name" : "deedwork",
+   "owner" : {
+      "name" : "Deedwork maintainers"
+   },
+   "plugins" : [
+      {
+         "description" : "How to write Deedwork features, screens, messaging, long-running work, data, caching and tests; every DW diagnostic; how to read the project model",
+         "name" : "deedwork",
+         "source" : "./ai/deedwork"
+      }
+   ]
+}
