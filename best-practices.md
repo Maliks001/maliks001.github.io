@@ -1,8 +1,7 @@
 # Common mistakes and good practices
 
-This page describes the mistakes people make most often when writing work with the framework, and the right way to do it. The first topic is the
-one asked about most: how to write large or slow work. The second is caching (Deedwork.Caching): what to cache and what never to cache. The
-third is authorization: where it is checked and where it never is.
+Common mistakes, by topic: large or slow work, caching, authorization, and growing tables. Each topic gives the right way next to the
+mistake.
 
 ## 1. Large or slow work: record the event first, then do the work piece by piece with follow-up work
 
@@ -15,10 +14,12 @@ each step being a small piece.
 The user presses the "Archive" button. The course has 20 students. An archived course must not use up a student's "at most 10 courses" limit, so
 every student must be removed from the course: 20 `StudentUnsubscribedFromCourse` events.
 
-**The wrong way:** write 1 archive event + 20 removal events in a single command. Today this command does not even run: the command pipeline refuses a
+#### The wrong way
+
+One command writes 1 archive event + 20 removal events. Today this command does not even run: the command pipeline refuses a
 decision that writes more than 10 events, writes nothing and fails with an error (see "Why" below).
 
-**The right way:**
+#### The right way
 
 1. The user's command (`ArchiveCourse`) writes only `CourseArchived` and requests the follow-up work. It touches no student.
 2. The follow-up work (`UnsubscribeStudentsWork`) runs step by step. Each step reads the **current** student list of the course and removes at
@@ -30,7 +31,7 @@ For 20 students: the command + 3 steps (9 + 9 + 2 and "completed").
 ### Why
 
 - **Lock table.** On PostgreSQL, the framework's guard takes an "advisory lock" for every id tag it writes. These locks live in a fixed-size table
-  shared by all sessions of the server (about 6400 slots by default). Archiving a course with 5000 students in a single command needs about
+  shared by all sessions of the server (about 6,400 slots by default). Archiving a course with 5,000 students in a single command needs about
   5,000 locks (one per student, plus one for the course), most of the table on its own. A larger course, or a few such commands at the same time, fills it, and
   those commands, as well as the commands of other users who request a lock at that moment, get an error.
 - **Long transaction.** A large transaction holds its locks until the end. Every command that touches those students waits. On SQLite, the writes
@@ -39,7 +40,7 @@ For 20 students: the command + 3 steps (9 + 9 + 2 and "completed").
   (`Deedwork:MaxEventsPerCommand`, at most 100). A decision that exceeds the limit writes nothing, and the error message suggests follow-up work.
   Raising the limit does nothing more than postpone the problem; for work that comes from data, the right tool is follow-up work. For work with many
   items that comes from the input (importing a list: each item is an independent command that is written or rejected by its own rule), the
-  tool is the batch (`Deedwork.Batch`, `Decision.Batch`; README "Batch jobs").
+  tool is the batch (`Deedwork.Batch`, `Decision.Batch`; see [Reference: batch jobs](/reference#batch-jobs-optional-deedworkbatch)).
 
 ### How: the code, step by step
 
@@ -61,7 +62,7 @@ public record CourseArchivalCompleted(CourseId CourseId) : IEvent;
 public static class ArchiveCourseRule
 {
     public const int Step = Decision.MaxEvents - 1;   // 9 removals + 1 "completed" = 10: within the limit
-    public static readonly Rule CourseActive = new("Course is not active");   // a named rule (README "Rules are named")
+    public static readonly Rule CourseActive = new("Course is not active");   // a named rule (Reference "Rules are named")
 
     // The user's command: only its own event + the follow-up work request
     public static Decision Decide(ArchiveCourse cmd, Course? course)
@@ -94,8 +95,8 @@ public class UnsubscribeStudentsWorkHandler(CommandPipeline<EnrolmentDbContext> 
 }
 ```
 
-Setup: the module's messaging inbox must be set up (`services.AddDeedworkInbox<EnrolmentDbContext>()`, `UseDeedworkMessaging` in the model). If it is
-not set up, the application does not start and tells you which command requests follow-up work.
+Setup: set up the module's messaging inbox (`services.AddDeedworkInbox<EnrolmentDbContext>()`, `UseDeedworkMessaging` in the model). If you do
+not, the application does not start and tells you which command requests follow-up work.
 
 ### What happens while it runs
 
@@ -136,7 +137,7 @@ While archiving runs (the longer, the more students the course has):
   may not appear until archiving finishes; the command is still accepted.)
 - The end is on record: `CourseArchivalCompleted`.
 
-This is deliberate: for work that comes from data, the framework does not promise "the whole effect in a single transaction". Each step is a single
+For work that comes from data, the framework does not promise "the whole effect in a single transaction". Each step is a single
 transaction by itself (all or nothing), and the rule protections (append condition, duplicate protection, authorization) apply in every step unchanged.
 
 ### Follow-up work never rejects; when nothing is left it writes "completed"
@@ -209,7 +210,7 @@ carries the time it was set up for and the rule compares it with the current rec
 | **Caching a table that does not change through events** (a history list reads the event log) | Only the lifetime clears the entry: a new event is not visible (DW015) | Do not cache it |
 | **A hidden table in a helper** (an extension method called by the handler goes to another table) | The analyzer does not see it; when that table changes, the entry is not invalidated | `[Cached(DependsOn = [typeof(Table)])]` |
 | **Registering the handler of a cached query by hand outside `AddDeedworkCore`** | The handler is not wrapped (the cache would silently be off): startup error | Let `AddDeedworkCore` find the handler (the order of `AddDeedworkCaching` does not matter) |
-| **Turning on the in-memory mode while several replicas run** | Outside development the in-memory mode does not start unless the application declares that it runs as a single replica. If that declaration is made while several replicas run, one replica's command cannot invalidate the others' memory: a request that lands on another replica sees the old result until `Ttl` runs out ("I saved it, it is not in the list") | With several replicas, use the shared store: `AddDeedworkCaching(o => o.UseRedis(connection, prefix))` (the feature code does not change) |
+| **Turning on the in-memory mode while several replicas run** | A request that lands on another replica sees the old result ("I saved it, it is not in the list") | Use the shared store; see [Caching: multiple replicas](/caching#multiple-replicas-the-shared-store-redis) |
 | **Mixing prefixes in the shared store** (different prefixes for replicas of the same database; the same prefix for two environments) | Replicas with different prefixes do not see each other's commands (old result); two environments with the same prefix read each other's results | The prefix is the name of "this database": same database → same prefix, another environment → another prefix |
 | **A field that does not go into JSON in the shared store** (`[JsonIgnore]` on the key or result type, a non-public property) | Two different queries would fall on the same name, or the field would be lost on a hit: startup error | A public property (a positional parameter in a record) |
 
@@ -226,16 +227,22 @@ before the handler, the static checks, the rule and the cache. The screen, the A
 pass the operation through the same gate; behind the gate it is not known which interface the operation came from, so all of them work with the same
 authorization automatically. To change authorization, you change the policy, not the interface.
 
-**The order (the same in every interface):** authorization → static checks → rule → save. For a query: authorization → cache → handler. The only thing an interface can
+### The order (the same in every interface)
+
+Authorization → static checks → rule → save. For a query: authorization → cache → handler. The only thing an interface can
 do before the gate is read the input: input that cannot be read (broken JSON, text instead of a number) cannot reach the gate and is a 400, on the screen and in the API alike.
 Every request that can be read goes to the gate; an unauthorized user gets a 403, not a static check error.
 
-**What an interface can do:** not show the button and the menu to someone without authorization (`ScreenAccess`). This is a convenience and still reads the decision
-from the policy; it is not what blocks, the gate is. Authorization belongs to operations and is evaluated when the operation is called: opening a
+### What an interface can do
+
+It can hide the button and the menu from someone without authorization (`ScreenAccess`).
+Authorization belongs to operations and is evaluated when the operation is called: opening a
 form, a workflow page and an intermediate step are not operations and do not give their own 403. If a form's address is opened directly, the form opens; the list of the picker inside it
 (an operation) gets a 403 from the gate and the picker shows this in place, and when the command is sent the gate decides.
 
-**Documented exception: the intermediate step check of a multi-step form.** On "Next", the static checks of the fields up to that step run on the screen and the error
+### Documented exception: the intermediate step check of a multi-step form
+
+On "Next", the static checks of the fields up to that step run on the screen and the error
 is shown at that step: nothing is written, the decision is at the gate on the final submit. Condition: the screen does not structurally block what the API would accept.
 The checks come from the same code as the gate (`StaticChecks`) and only errors that depend on the fields of completed steps are shown (`TaskSteps`; with a property test: every input
 the gate accepts passes through every intermediate step). If the feature developer wants more on their own screen, they build it themselves; the framework does not do it for them.
@@ -266,12 +273,16 @@ The framework's tables do not shrink on their own. Three of them are handled sep
 | Read trail | Write a retention period (the time the evidence must be kept) | [Read trail (Deedwork.Audit)](/read-trail) "Retention period" |
 | Event log | **Do not touch it.** It is the permanent record; the framework neither deletes nor moves it | below |
 
-**Why the event log is not cleaned up:** it is the single record of writes ("who, what, when"); the data of published messages and the transaction chain are read from it. Its growth
+### Why the event log is not cleaned up
+
+It is the single record of writes ("who, what, when"); the data of published messages and the transaction chain are read from it. Its growth
 does not slow transactions: a command does not scan the event log (the consistency check looks at a single row per record, the state the rule reads is in the module's own
 tables), and a new event is appended to the end of the table. For example, in one measurement on a development machine: from 1 million to 5 million events,
 command and read times did not change.
 
-**The cost is disk. The size calculation:** for example, in the same measurement (event data ~120 bytes, one tag per event), per event on PostgreSQL ~0.87 KB
+### Disk cost and size calculation
+
+For example, in the same measurement (event data ~120 bytes, one tag per event), per event on PostgreSQL ~0.87 KB
 (event ~0.45, tag ~0.34, the tag's position row ~0.07), on SQLite ~0.54 KB. Your own estimate:
 
 ```
@@ -281,6 +292,8 @@ yearly disk ≈ events per day × 365 × (average size of your event data + ~0.7
 Example: 100,000 events a day, 120 bytes of data on average → ~32 GB a year (PostgreSQL). As event data grows and as tags per event increase, the
 size grows linearly: put into the event only the data that the rule and the reader need (the id of a large document or file content, not the content itself).
 
-**What was not measured (account for it when planning):** above 5 million, concurrent load, backup and maintenance times, an index that does not fit in memory. On a large
+### What was not measured (account for it when planning)
+
+The measurement did not cover sizes above 5 million, concurrent load, backup and maintenance times, or an index that does not fit in memory. On a large
 table the main operating load may be backup and restore time. If disk or backup becomes a real problem, the options are partitioning by time on PostgreSQL and
 archiving; today the framework provides neither.

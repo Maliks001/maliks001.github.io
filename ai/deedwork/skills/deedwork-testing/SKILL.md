@@ -1,7 +1,10 @@
 ---
 name: "deedwork-testing"
-description: "Use when writing tests for a Deedwork app: pure rule tests, end-to-end tests through the gate with TestApp<TDb> (temporary SQLite or PostgreSQL database), follow-up work and batches (RunFollowUps, RunBatches), messaging (RunMessagingUntilIdle), time (FakeTimeProvider), users (TestUsers), the hidden-action contract, screen model and schema checks, web and browser tests, scenarios (the book's verified examples: Scenarios, ReceiveScenarios, ScenarioTests<TDb>, the record file, DW064-DW066). xUnit v3 conventions of this framework included."
+description: "Use when writing tests for a Deedwork app: rules, end-to-end through the gate, follow-up work, messaging, screens and scenarios. Covers pure rule tests, end-to-end tests through the gate with TestApp (generic over the module's DbContext; temporary SQLite or PostgreSQL database), follow-up work and batches (RunFollowUps, RunBatches), messaging (RunMessagingUntilIdle), time (FakeTimeProvider), users (TestUsers), the hidden-action contract, screen model and schema checks, web and browser tests, scenarios (the book's verified examples: Scenarios, ReceiveScenarios, ScenarioTests, the record file, DW064-DW066). xUnit v3 conventions of this framework included."
 when_to_use: "A new feature needs tests, a test is flaky or waits with Task.Delay, a test must run on PostgreSQL, a screen/API test is needed, or DW064/DW065/DW066 asks for a scenario."
+metadata:
+  author: "Deedwork"
+  tags: "testing, xunit, scenarios, postgresql, deedwork"
 ---
 
 # Deedwork testing
@@ -167,7 +170,7 @@ public sealed class LibraryScenarios : Scenarios
 - **Coverage at build time:** `DW064` (no scenarios), `DW065` (a (command, named rule) pair or a subscriber branch without its scenario),
   `DW066` (inconsistent declaration). Close a `DW065` by writing the scenario. A rule whose example is on another command:
   `[assembly: ScenarioWaiver(typeof(Command), typeof(RuleClass), nameof(RuleClass.Rule), exampleOn: typeof(Other))]`.
-  `[assembly: NoScenarioCoverage("reason")]` is only for a framework's own test projects.
+  `[assembly: NoScenarioCoverage("reason")]` waives the whole test project: not for a module's test project.
 
 ## Don't
 
@@ -177,12 +180,11 @@ public sealed class LibraryScenarios : Scenarios
 | Mock `IApp`, the pipeline or EF | Real app on `TestApp` (temporary database) |
 | Insert rows with `db.Add` for setup | Run the commands (`t.Do`), or `OutsideEvents("test setup")` when no command exists |
 | Call a handler or rule class from a test to cover authorization | Execute through `t.App` (authorization is in the gate) |
-| Skip or silence a failing test (`Skip =`, `#pragma`) | Fix it; `dotnet slopwatch analyze` flags these |
+| Skip or silence a failing test (`Skip =`, `#pragma`) | Fix it |
 | Write events directly to set up a scenario, or silence `DW065` | `Given` commands through the gate; write the missing scenario |
 
 ## Read more
 
 - [Getting started](https://deedwork.github.io/getting-started) (which test package to use: `Deedwork.Core.Testing`, `Deedwork.Messaging.Testing`)
-- [In tests](https://deedwork.github.io/best-practices#in-tests), [In tests](https://deedwork.github.io/best-practices#in-tests-1), [In tests](https://deedwork.github.io/best-practices#in-tests-2)
+- Common mistakes, the "In tests" parts: [follow-up work](https://deedwork.github.io/best-practices#in-tests), [caching](https://deedwork.github.io/best-practices#in-tests-1), [authorization](https://deedwork.github.io/best-practices#in-tests-2)
 - [The application's book](https://deedwork.github.io/book) (scenarios, subscriber scenarios, the record file, the coverage check and its waivers)
-- The framework's own tests cover rules, the gate, screens and hidden actions the same way, and the code in this skill runs as one of them.

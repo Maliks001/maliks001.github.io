@@ -1,7 +1,10 @@
 ---
 name: "deedwork-feature"
-description: "Use when adding or changing a command, query or feature (vertical slice) in an app built on the Deedwork framework: request record, named rule, event with Create/Apply, handler on CommandPipeline, query and list handlers. Gives the do/don't list that keeps every write event-only, rules pure and the single gate (IApp) in charge."
+description: "Use when adding or changing a command, query or feature (vertical slice) in an app built on the Deedwork framework. Covers the request record, named rule, event with Create/Apply, handler on CommandPipeline, query and list handlers. Gives the do/don't list that keeps every write event-only, rules pure and the single gate (IApp) in charge."
 when_to_use: "New command or query, a new business rule or rejection, a value a command returns, a list with paging, or any code that writes data in a Deedwork module."
+metadata:
+  author: "Deedwork"
+  tags: "vertical slices, commands, queries, business rules, deedwork"
 ---
 
 # Deedwork feature: one vertical slice

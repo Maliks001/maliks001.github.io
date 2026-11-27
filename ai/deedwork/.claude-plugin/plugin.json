@@ -1,6 +1,6 @@
 {
   "name": "deedwork",
-  "version": "0.99.0",
+  "version": "0.99.0+skills.1",
   "description": "Skills for writing code on the Deedwork framework (.NET 10): vertical slices, screens, messaging, follow-up work, data, caching, tests, diagnostics, project model",
   "author": { "name": "Deedwork maintainers" }
 }

@@ -1,7 +1,10 @@
 ---
 name: "deedwork-long-work"
-description: "Use when a Deedwork command would write many events, do slow or data-sized work, or must act later: follow-up work (Decision.Emit(...).FollowUp(work)), timed follow-up (FollowUp(work, at: time)), and batches of independent commands (Decision.Batch, Deedwork.Batch). Explains which one to pick, the 10-events-per-command limit, and why a follow-up step never rejects."
+description: "Use when a Deedwork command would write many events, do slow or data-sized work, or must act later. Covers follow-up work (Decision.Emit(...).FollowUp(work)), timed follow-up (FollowUp(work, at: time)), and batches of independent commands (Decision.Batch, Deedwork.Batch). Explains which one to pick, the 10-events-per-command limit, and why a follow-up step never rejects."
 when_to_use: "Archive/close something with many children, import a list, expire a request after N minutes, a reminder, or a DW012 warning / 'too many events' error."
+metadata:
+  author: "Deedwork"
+  tags: "follow-up work, batches, timed work, dotnet, deedwork"
 ---
 
 # Deedwork long work: follow-up work, timed work, batches

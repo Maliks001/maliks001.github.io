@@ -1,11 +1,10 @@
 # Screens generated from commands and queries: the standard
 
-Status: **approved and implemented: phase 1 (Core), phase 2 (web: Deedwork.Core.Web + the sample web application), phase 3 (real browser tests).** The framework version is the topmost entry of the changelog (section 12 links to it). The course/student examples come from the sample application; the framework does not depend on them.
+The framework version is the topmost entry of the changelog (section 12 links to it). The course/student examples come from the sample application; the framework does not depend on them.
 
 ## 1. Purpose and how it works
 
 To add a new piece of work, writing the command and its handler should be enough; the screen comes by itself.
-There should be no need to write the screen by hand.
 
 ```
 C# command/query records ──(naming rules + attributes)──► screen model (on the server, in memory)
@@ -19,11 +18,11 @@ C# command/query records ──(naming rules + attributes)──► screen model
                                        IApp.Execute / IApp.Query (today's single gate)
 ```
 
-- **The single source is the C# code.** The screen model is built from the code at every startup and kept in memory. No recipe or JSON goes to the browser, only HTML.
+- **The single source is the C# code.** The framework builds the screen model from the code at every startup and keeps it in memory. No recipe or JSON goes to the browser, only HTML.
 - **The server makes every decision:** which button appears, which field is shown, which list becomes a tab. The browser only asks for fragments with htmx and places the returned HTML.
 - **Each request produces only that screen's HTML.** The whole application is not loaded at once.
-- **A slice owns its screen.** When the generic rendering is not enough, a `.razor` file is placed in the slice's folder and replaces the generic component (section 9).
-- **The rule has the last word.** Hiding a button and checking a field in the browser are conveniences. The rule and the static checks run again on the server on every request.
+- **A slice owns its screen.** When the generic rendering is not enough, you place a `.razor` file in the slice's folder, and it replaces the generic component (section 9).
+- **The server runs the rule on every request.** Hiding a button and checking a field in the browser are conveniences; the server runs the static checks again too.
 
 ## 2. Concepts
 
@@ -35,14 +34,16 @@ C# command/query records ──(naming rules + attributes)──► screen model
 | **Action** | A button on an entity page; runs the command for that entity | Archive | "command": the command is what the action runs; the same command can be both an action and a task (Enroll in course: an action on the student page, a task in the menu) |
 | **Creation** | The "new" button on the main list; opens a new record | Define course | "action": creation is on the main list, not on the entity page, and the system generates the id |
 | **Task** | A process that starts from the menu and fills a single command step by step: pickers for the id fields, a form for the remaining fields, a confirmation at the end | Enroll in course | "wizard", "form": a task has several steps and each step is a separate request; the steps are derived from the command's fields, not written by hand |
-| **User flow** | A process that starts from the menu, consists of several screens and commands, and branches on the result; its screens and transitions are written in C# (section 6.1) | Shopping: product, cart, address, shipping, payment, confirmation | "task": a task is a single command; a flow carries several commands and branches (out of stock, bank declined) |
+| **User flow** | A process that starts from the menu, consists of several screens and commands, and branches on the result; you write its screens and transitions in C# (section 6.1) | Shopping: product, cart, address, shipping, payment, confirmation | "task": a task is a single command; a flow carries several commands and branches (out of stock, bank declined) |
 | **Picker** | A selection box from a list for an id field | Select student | "dropdown": the picker is searchable and scrollable, it is not a native `<select>` |
 
 ## 3. Naming rules
 
 These rules work without writing attributes. All of them rest on one basic rule.
 
-**Basic rule.** Primary keys are strongly typed: `public readonly partial record struct CourseId(Guid Value) : IId<CourseId, Guid>;`. A field of this type is the id of that entity; the **type** of the field is checked, not its name. The entity key comes from the type name: `CourseId` → `course`, `StudentId` → `student`. Event tags use the same rule (`EventTags`).
+### Basic rule
+
+Primary keys are strongly typed: `public readonly partial record struct CourseId(Guid Value) : IId<CourseId, Guid>;`. A field of this type is the id of that entity; the **type** of the field is checked, not its name. The entity key comes from the type name: `CourseId` → `course`, `StudentId` → `student`. Event tags use the same rule (`EventTags`).
 An entity counts as an entity only if a `[Page]` defines it (section 4).
 
 **The system always generates ids** (section 4.3). The user cannot assign or change an id; readable and user-defined values (course code, student number) are separate business fields.
@@ -59,7 +60,7 @@ An entity counts as an entity only if a `[Page]` defines it (section 4).
 | A parameter named `Search` in a list query | the search box of the list and of the picker |
 | Other parameters | the filter bar |
 
-**Field types.**
+### Field types
 
 | C# | Form field (HTML) | Display |
 |---|---|---|
@@ -73,7 +74,8 @@ An entity counts as an entity only if a `[Page]` defines it (section 4).
 | id type (`IId`) | a picker or a hidden field that comes from the page; a creation command does not have the id of the entity it creates | not shown; the readable column becomes a link |
 | `IEnumerable<string>` (e.g. `IReadOnlyList<string>`) | — | tag badges |
 
-**Display.**
+### Display
+
 - Table columns and detail card fields come in the order of the fields in the row or result record. The title field chosen with `[Title]` is not
   repeated on the detail card (it is in the page title); without `[Title]` the card is unchanged.
 - **Order:**
@@ -81,7 +83,9 @@ An entity counts as an entity only if a `[Page]` defines it (section 4).
   - Actions, creation buttons, the entities in the menu and tasks are sorted by label, in the sort order of the page's language (in Turkish, by Turkish rules).
 - If the detail query returns `null`, a "not found" page is shown with `404`.
 
-**Paging.** The context decides the paging type; no attribute is needed:
+### Paging
+
+The context decides the paging type; no attribute is needed:
 - Main list and tabs: numbered pages (`Page`). Numbered pages meet the UI rule book's requirement that a list shows a limited number of rows at
   first and offers a way deeper (the book's "Show all" example is for summary cards).
 - Pickers: infinite scroll (`After`)
@@ -89,17 +93,17 @@ An entity counts as an entity only if a `[Page]` defines it (section 4).
 ## 4. Attributes
 
 They are used for information the naming rules do not cover. All of them are in `Deedwork.Core`. All are optional except `[Page]`, which every entity needs.
-Attributes are written directly on the record parameter; the `property:` prefix is not needed.
-When `[Page(List = …)]` and `[Pick(…)]` refer to the type of another slice, they are written with the full name: `typeof(ListCourses.ListCourses)`.
+You write attributes directly on the record parameter; you do not need the `property:` prefix.
+When `[Page(List = …)]` and `[Pick(…)]` refer to the type of another slice, write them with the full name: `typeof(ListCourses.ListCourses)`.
 The short name does not compile, because the slice folder (namespace) and the record have the same name.
 The screen model reads them from the constructor parameters.
 
 | Attribute | Where | What it does |
 |---|---|---|
 | `[Page("Course", "Courses", List = typeof(ListCourses))]` | single-record query | Defines the entity. The entity comes from the type of the query's single id (`IId`) parameter; the type name must be `<Entity>Id`. `List` sets the main list. The plural name appears in the menu. `RefreshWhile = "…"`: while the condition holds, the detail of the page refreshes itself (section 4.1) |
-| `[Label("Capacity")]` | record, parameter, field, enum member | The name in the default language (its translation is in `texts.{language}.json`). If not given, it is derived from the name: `NewCapacity` → "New capacity". The name of a command comes from the `[Label]`, the `[Task]` or (if there is only one) the `[Action]` label, in that order |
-| `[Action("Archive", On = "course", When = "…", Confirm = "…")]` | command | The action name, its visibility condition and its confirmation text (`Confirm`: written inside the dialog or the button's popover, above the buttons; the browser's confirmation window is not opened). If a command appears on two pages, it is written separately for each page (it can be used more than once). If it is not written, the action is still shown and its name comes from the command label |
-| `[View("Pending samples", "Status=Requested", For = typeof(TakeSample))]` | main list | View: an entry with a ready filter that appears under the main list in the menu under its own name (section 4.4). More than one can be written |
+| `[Label("Capacity")]` | record, parameter, field, enum member | The name in the default language (its translation is in `texts.{language}.json`). If you do not give it, the framework derives it from the name: `NewCapacity` → "New capacity". The name of a command comes from the `[Label]`, the `[Task]` or (if there is only one) the `[Action]` label, in that order |
+| `[Action("Archive", On = "course", When = "…", Confirm = "…")]` | command | The action name, its visibility condition and its confirmation text (`Confirm`: written inside the dialog or the button's popover, above the buttons; the browser's confirmation window is not opened). If a command appears on two pages, you write the attribute separately for each page (it can be used more than once). If you do not write it, the action is still shown and its name comes from the command label |
+| `[View("Pending samples", "Status=Requested", For = typeof(TakeSample))]` | main list | View: an entry with a ready filter that appears under the main list in the menu under its own name (section 4.4). You can write more than one |
 | `[Creates("course")]` | command | The creation button: appears on the main list, not on the entity page. The command does **not take** the id of its own entity and **returns** the new id (`ICommand<CourseId>`); both are checked at build time (not taking the id is DW026, returning the new id is DW029). After success, the page of the new record opens |
 | `[Task("Enroll in course")]` | command | Appears in the menu as a task (section 6) |
 | `[Pick(typeof(AvailableCourses))]` | id parameter | Makes the picker draw from this list instead of the default main list |
@@ -119,34 +123,41 @@ The screen model reads them from the constructor parameters.
 **A field that points to another record is selected, not typed.** If a field points to another record (organization, person, course…), its type is the id of that record
 (`OrganizationId`, `UserId`), not text. If the id has a page (`[Page]`), a picker is rendered in the form automatically; if not, it is a startup error (the user
 does not type an id). Readable values such as e-mail, number or code are not the field itself; they are the search and display name in the picker, and the confirmation step also shows the readable
-title of the record. The options are narrowed with `[Pick]`; who can see what is the job of the list's handler (`[SearchFirst]` is only a hint). The picker
+title of the record. You narrow the options with `[Pick]`; who can see what is the job of the list's handler (`[SearchFirst]` is only a hint). The picker
 is a convenience, the decision is in the rule: if the selected record was closed in the meantime, the rule rejects. A command that takes an id of an entity is also an action
 on that entity's page (in the sample, "Add member" and "Open organization" on the person's page).
 
 ### 4.1 Visibility condition (`When`)
 
-**Syntax.** `Field op Value` expressions (field, operator, value) are joined with `&&`.
+#### Syntax
+
+`Field op Value` expressions (field, operator, value) are joined with `&&`.
 - Available operators: `==`, `!=`, `<`, `<=`, `>`, `>=`
 - The value can be an enum member name, a number or `true`/`false`.
 - For `bool` and enum fields only `==` and `!=` are used; the others are a build error.
 - The fields come from the detail result of that page (`CourseDetails` on the course page).
 - Example: `When = "Status == Existent && IsFull == false"`
 
-**Evaluation.**
+#### Evaluation
+
 - The condition is parsed at build time (DW029; at startup if the entity's detail is in another assembly). If a field or enum member does not exist, the code does not compile or the application does not start (section 8).
 - The **server** evaluates the condition while rendering the page. If the condition is false, the button is not put into the HTML at all.
 - An empty (`null`) field is not equal to any value: comparisons such as `==`, `<`, `>` are false, `!=` is true.
 
-**Direction of the guarantee.** If the condition is false, the rule certainly rejects this command. The reverse is not guaranteed: even if the condition is true, the rule may look at the values in the form and reject.
+#### Direction of the guarantee
+
+If the condition is false, the rule certainly rejects this command. The reverse is not guaranteed: even if the condition is true, the rule may look at the values in the form and reject.
 So hiding a button never hides work that could be done.
-The framework's contract test checks this: `Deedwork.Core.Testing` → `HiddenActionContract<TDb>`. The rule is in the framework; the application only sets up records in which the conditions are both true and false (in the sample application, `HiddenActionsTests`). The contract also runs in the framework's test application. In the prepared states, every action whose condition is false is actually run, and it is verified that the rule rejects it. It is also checked that every action with a condition is false in at least one state, so the test cannot pass empty.
-By default the screen model is built only from the application's assembly (`Features`). If the application's command creates an entity in another assembly
+The framework's contract test checks this: `Deedwork.Core.Testing` → `HiddenActionContract<TDb>`. The rule is in the framework; the application only sets up records in which the conditions are both true and false. The contract also runs in the framework's test application. In the prepared states, the test actually runs every action whose condition is false and verifies that the rule rejects it. It also checks that every action with a condition is false in at least one state, so the test cannot pass empty.
+By default the framework builds the screen model only from the application's assembly (`Features`). If the application's command creates an entity in another assembly
 (e.g. import `[Creates("batch")]`: the entity is in the screens of `Deedwork.Batch`), the test class overrides `Screens` (protected, virtual) and returns
 all the assemblies the application gave to `AddDeedworkScreens`. The conditional actions of those assemblies also enter the contract (in the sample, the batch job's "Cancel"):
-their records are set up by `Seed`, and the services they need are added by `Configure` (`HiddenActionsTests`).
+`Seed` sets up their records, and `Configure` adds the services they need (see [the application's tests](/reference#the-applications-tests) in the reference).
 This test does **not catch a condition that is stricter than necessary**. For example, `RemainingCourseSlots > 5` hides work that could be done, and the test does not notice. This is a consequence of the guarantee being deliberately one-way.
 
-**Self-refreshing page (`RefreshWhile`).** Written on `[Page]`, with the same condition language: while the condition holds, the detail card and the action
+#### Self-refreshing page (`RefreshWhile`)
+
+You write it on `[Page]`, with the same condition language: while the condition holds, the detail card and the action
 bar of the entity page refresh themselves. It is for a record that waits for the answer of an external system: the command writes "waiting" to the record, the answer arrives as a message, and the screen shows the result
 by itself (see [Messaging between modules (Deedwork.Messaging)](/messaging), "External operations that need an immediate answer").
 
@@ -161,12 +172,189 @@ public record GetTestOrder(TestOrderId TestOrderId) : IQuery<TestOrderDetails?>;
   note appears (the user refreshes the page by hand). No request is sent while a form (dialog) is open: what was typed is not lost. Tabs are not refreshed.
 - Authorization and visibility are the same: the fragment reads the detail through the single gate and renders the actions with the filter on the page (condition, name and record-level authorization).
 - It is display only: there is no counterpart in the API (the client polls itself). A page without the marker pays nothing: no extra attribute, no extra component, no extra address
-  (`EntityPageAllocationTests`).
+  (tested).
 - The custom page (`{Entity}Page`, `AppEntityPage`) of an entity with RefreshWhile defines the `Refresh` parameter and renders the detail with `<LiveDetail … Refresh="Refresh" />`; if it does not define the parameter, the application does not start.
 - Limits: it is polling, not server push. The filter is evaluated in the browser as a script:
   in an application that sets a content security policy that forbids `unsafe-eval`, the refresh does not work. If the answer never arrives, the record stays at "waiting";
-  the timeout is set up with a timed follow-up work (`FollowUp(work, at: …)`, where work is the follow-up command; [Messaging between modules (Deedwork.Messaging)](/messaging), "External operations that need an immediate answer", step 5):
+  set up the timeout with timed follow-up work (`FollowUp(work, at: …)`, where work is the follow-up command; [Messaging between modules (Deedwork.Messaging)](/messaging), "External operations that need an immediate answer", step 5):
   when the record becomes "no response", the condition no longer holds and the page shows the result by itself.
+
+### 4.2 Static checks
+
+#### Definition
+
+A static check is a check that can be done with the incoming data alone, without looking at the database or an external system.
+
+#### Difference from business rules
+
+| Static check (attribute) | Business rule (`Rule.Decide`) |
+|---|---|
+| Capacity at least 1 | Is the course active |
+| E-mail format | Is the student already enrolled |
+| End date is after the start date | Is the course full |
+
+If a check looks at the current state, it is a business rule; if it does not, it is a static check.
+Static checks are **not written** in the business rule, otherwise the same check would stand in two places.
+For example, the "Capacity must be at least 1" check in `DefineCourseRule` moves to `[Min(1)]`.
+
+#### Where it runs
+
+You write each static check once as an attribute; it then runs in two places:
+
+| | Single-field checks | Multi-field checks (`[Check]`) |
+|---|---|---|
+| **In the browser** | HTML5's own check attributes are generated from the attribute; the browser checks locally | The server writes the rule structurally into the form (`data-checks`); a small generic script evaluates it as fields change. There is no trip to the server |
+| **On the server** | At the single gate, before the handler, in C# | The same way, with the C# evaluator |
+
+The server reruns all the checks on every submission, without looking at whether the browser checked.
+If there is a violation, the handler is not called at all and the form is rendered again with its errors (`400`, section 5).
+In normal use this does not happen, because the browser performs the same checks before submitting the form. If you see a `400`, either the browser check was bypassed or there is a mismatch between the two sides.
+
+#### Single-field checks
+
+| Attribute | Type | HTML | C# check on the server | Default message |
+|---|---|---|---|---|
+| (from the type) required | all except `bool` | `required`; for text also `pattern="\s*\S(?:\s\|\S)*"` | text: not empty and at least one character other than whitespace. Number, date, enum: a missing or unparseable value is caught while binding the form (web layer), because in a typed command an `int` field is also 0 when it is missing | "Required" |
+| `[Min(n)]` / `[Max(n)]` | number | `min` / `max` | lower or upper bound, n inclusive | "Must be at least n" / "Must be at most n" |
+| `[MinLength(n)]` / `[MaxLength(n)]` | text | `minlength` / `maxlength` | number of characters (UTF-16 units, as in HTML) | "Must be at least n characters" / "Must be at most n characters" |
+| `[Pattern("[a-z][0-9]+")]` | text | `pattern` | the same expression, applied to the whole value | "Invalid format" |
+| `[Email]` | text | `pattern` with a fixed e-mail expression (not `type="email"`) | the same expression | "Must be a valid e-mail address" |
+
+#### Correction (`[Trim]`, `[Digits]`)
+
+It is not a check and produces no error: it corrects the value before the checks.
+
+| Attribute | What it does | Example |
+|---|---|---|
+| `[Trim]` | Removes leading and trailing whitespace (the JavaScript `trim()` set; if only whitespace, an empty text remains, and in a required field "Required") | `"  Alice "` → `"Alice"` |
+| `[Digits]` | Removes every character other than 0-9 (ASCII digits only) | `"0532 123-45-67"` → `"05321234567"` |
+
+- **On the server:** at the single gate, before everything else (the authorization policy can look at the request value: the policy, the static checks and the handler all
+  see the same, corrected value). For a command, a command that returns a value, and a notice; the same on every interface (screen, API, messaging). If there is nothing to correct, the same instance remains,
+  there is no allocation; a command with no field to correct pays nothing (the core's memory budget did not change). In error display,
+  the submitted value is the corrected one (the one the check looked at).
+- **In the browser:** `checks.js` applies the same rule when a field is left, on submit with Enter (before the browser's own validation) and on submit
+  (`data-normalize`); it is not applied while typing (so the cursor does not jump). That both sides give the same result is tested with Jint on random texts.
+- **In an intermediate step:** the screen's own validation also corrects first (the same decision as the single gate); the raw input is shown in the form.
+- **Use:** only on a text field, only on a command and a notice (the single gate does not correct a query, so the attribute on a query is a build error, DW021: otherwise the developer would assume it runs).
+- **Pattern of a text area (`[Multiline]`):** `textarea` has no `pattern` attribute; the pattern (including the "must not consist only of whitespace" pattern of a required field)
+  goes into `data-pattern`, and `checks.js` checks it with the same message.
+
+Details that must be followed:
+- **The expression applies to the whole value.** The HTML `pattern` expression is always applied to the whole value; do not write `^`/`$` at the start and end. The C# side also applies the expression to the whole value in the same way.
+- **It must work the same in two engines.** The expressions run with JavaScript in the browser and with the .NET engine on the server. So they are limited to a subset that works the same in both; this is checked at build time (DW021, section 8).
+- **`type="email"` is not used for e-mail.** The browser's own definition of an e-mail is not the same as our C# check. A fixed expression gives the same result on both sides.
+- **`required` is not enough for required text.** A text made only of whitespace passes the `required` check. The `pattern="\s*\S(?:\s|\S)*"` (at least one character other than whitespace) catches it. The framework writes the expression to stay within its own subset; `\S` inside a class such as `[\s\S]` is not in the subset.
+- **An optional field left empty.** Its other checks do not run; the browser behaves the same way. The server takes an empty text as "no value": `null`, or the parameter's default value if it has one.
+- **A `bool` is never required.** An unchecked checkbox is not sent in the form at all and means `false`. HTML `required` would require the box to be checked.
+- **The application's messages, in the page's language.** The browser shows messages in its own language; we do not want that. The server writes the messages to the field's `data-msg-*` attributes in the page's language (`data-msg-min="Capacity must be at least 1"`; on a page in another language, its translation). A small script in `Deedwork.Core.Web` catches the error through HTML5's constraint interface (the Constraint Validation API) and writes this message into Basecoat's error line (`<p role="alert">`). The messages the server returns are the same texts (in the request's language). The script contains no text: if the server wrote no message, the browser's own message is shown. If the browser cannot parse the value (badInput) or the step does not match (stepMismatch; e.g. sub-second in a date, a fraction in an integer), the message comes from the field's `data-msg-type` attribute; this text is the binding message on the server itself (the constants in the framework's form reader): the server is the single source.
+
+Verification with examples:
+- Examples for every kind of check (required text, boundary values, e-mail, every `[Pattern]`) run in a C# test.
+- **In a real browser** (the framework's browser tests, with the installed Chrome): for every expression and for special whitespace (`\u00A0`, `\uFEFF`, `\u3000`, `\u200B`), `\x85`, emoji and Turkish letters, the decision of the HTML `pattern` check is compared with `JsPattern` on the server. The combined "required + own expression" attribute that the page produces is also tested with an expression that allows whitespace.
+- **Two boundary cases that cannot be proved in the browser:**
+  - **Values containing a line break:** The browser strips the line break from a text box. So such a value never comes from the browser; only in a hand-made request does the server's own decision apply.
+  - **Lone surrogate characters:** Playwright's transport layer corrupts them. This case is proved only with .NET tests.
+
+#### Multi-field checks
+
+The syntax is the same as `When`, the only difference being that the right-hand side can also be a field:
+
+```csharp
+[Check("EndDate > StartDate", "End date must be after the start date")]
+[Check("MaxStudents >= MinStudents", "The maximum cannot be less than the minimum")]
+public record PlanTerm(DateTime StartDate, DateTime EndDate, int MinStudents, int MaxStudents) : ICommand;
+```
+
+The error is bound to the first field in the expression (`EndDate` above).
+
+#### The copy in the browser
+
+The server writes the rule structurally into the form:
+
+```html
+<form hx-post="/commands/PlanTerm"
+      data-checks='[{"field":"endDate","msg":"End date must be after the start date",
+                     "parts":[{"field":"endDate","kind":"datetime","op":">","other":"startDate","value":null}]}]'>
+```
+
+The `checks.js` script in `Deedwork.Core.Web` does the following:
+- It evaluates the rules as fields change. It reports a violation with HTML5's own mechanism (`setCustomValidity`).
+- So the form is not submitted, as with single-field errors, and the message appears in the same place (`<p role="alert">`).
+
+#### Two evaluators, one meaning
+
+`[Check]` is a closed and small language: 6 comparison operators and `&&`. The comparison rules are the same on both sides:
+- **Numbers** are compared as numbers.
+- **Dates** are compared as date values on the server. In the browser they are compared as text in the `datetime-local` format (`2026-10-17T13:00`). A value without seconds is completed to the format with seconds (`13:00:00`). In this format alphabetical order is the same as chronological order; JavaScript's date parsing differences are avoided.
+- **Texts** are compared by character code order (`StringComparison.Ordinal` in C#).
+- **If one of the two fields is empty,** that comparison is skipped (the other comparisons joined with `&&` still apply). Emptiness is the job of that field's required check.
+
+#### Proof of equality
+
+- The shared cases file (record type, values in the form, expected failing fields) runs twice in a single C# test. The rule JSON that goes to the browser (`ClientChecks.Json`) is used as is: once with the C# evaluator, and once with **the same `checks.js` file** under Jint. Jint is a JavaScript interpreter that runs inside .NET; Node is not needed.
+- If the two evaluators decide differently on a case, the test fails.
+- In addition to the cases file, the same test generates random form values for every command type (CsCheck; when a failure is found it shrinks to the smallest input that still fails): integers above 2^53, `-0`, long decimals, JavaScript whitespace and `\x85`, emoji, lone surrogates. Every counterexample found is added to the shared cases file. Jint verifies only the decision logic of checks.js; for regular expressions the independent measure is the real Chrome test.
+- The single-field message of checks.js (`messageFor`) also runs in Jint: the message for a format/step violation given with the attributes the page renders is compared with the error the server gives for text it cannot bind to the same field. That the violation actually occurs in the browser is verified in the Chrome test.
+- Numbers are compared as double on both sides; a `decimal` field is converted to the nearest double as in the browser (so 2^53 and 2^53+1 are considered equal).
+
+### 4.3 Ids
+
+#### Type
+
+Every primary key is a strongly typed id, and you write it in one line:
+
+```csharp
+public readonly partial record struct CourseId(Guid Value) : IId<CourseId, Guid>;
+```
+
+`From`, `ToString` (`Ids.Format`) and, if the value can be ordered, `IComparable<CourseId>` + `CompareTo` + `< > <= >=` (for text: `string.CompareOrdinal`)
+are generated at build time (`Deedwork.Core.Analyzers`). A member that the type already has is not generated; if you do not write `partial`, none of them is generated and you write the members by hand.
+For details and the diagnostics for wrong use (`DW010`, `DW011`), see the Reference, "The id type in one line".
+
+#### Generation
+
+The handler gets the new id from `IIdProvider<TId>` and passes it to the rule as a ready value; the rule stays pure. A create command does not take the id from the user; it returns the new one as its result:
+
+```csharp
+public class DefineCourseHandler(CommandPipeline<EnrolmentDbContext> pipeline, IIdProvider<CourseId> ids) : ICommandHandler<DefineCourse, CourseId>
+{
+    public Task<Outcome<CourseId>> Handle(DefineCourse cmd, CancellationToken ct = default) => pipeline.Execute(async db =>
+    {
+        var newId = await ids.Next(db, ct);
+        … DefineCourseRule.Decide(cmd, organization, sequence, newId) …
+    }, events => events.OfType<CourseDefined>().Single().CourseId, ct);
+}
+```
+
+**Default generator: Guid7** (`Guid.CreateVersion7(time)`, .NET 10; the time comes from the application's clock: the registered `TimeProvider`, or the system clock if there is none). Ids are ordered by time at millisecond level. The order of ids generated in the same millisecond is not guaranteed, so sort lists by a readable field (code, number), not by id. The generator does not have to be in the same assembly as the id type; it replaces the default that an earlier `AddDeedworkCore` provided (call order does not matter). Two generators for the same id (in the same or in separate `AddDeedworkCore` calls) is a startup error; to choose one, call `AddDeedworkIdProvider<TId, X>()`, before or after `AddDeedworkCore`: the conflict is not raised in the `AddDeedworkCore` call, it is kept and reported at startup, so a later choice still resolves it. The same goes for a non-Guid id whose generator is in another assembly: you can register that assembly before or after the assembly of the id.
+
+#### Another generator
+
+If a feature writes a class that implements `IIdProvider<TId>` for its own id type, `AddDeedworkCore` finds and uses it automatically.
+- Two generators for the same id is a startup error.
+- A non-Guid id type (such as `TicketId(long Value)`) without a generator is a startup error.
+- `services.AddDeedworkIdProvider<TId, TProvider>()` makes an explicit choice (for example a fixed id in tests). You can call it before or after `AddDeedworkCore`, even if the generators found conflict (two for the same id): the choice resolves the conflict whether it comes before or after AddDeedworkCore, because a conflict is reported only at startup, not in the `AddDeedworkCore` call.
+- The generator receives the command's database context (`ValueTask<TId> Next(DbContext db, …)`). This way a generator such as a sequence table can work in the same transaction.
+- The id is generated before the rule; a rejected command uses up a value. This does not matter for Guid7; with a sequence-based generator it leaves a gap.
+
+#### One format
+
+The text form of an id comes from a single place (`Ids.Format`; for Guid, the lowercase `D` format). Addresses, event tags (`course:0192f3a1-…`), event JSON (`{"CourseId":"0192f3a1-…"}`), database columns and forms all use it. Lists of ids in the database (`List<StudentId>`) keep each id in the same format: on SQLite as a JSON array searched in queries with `json_each`, on PostgreSQL as a native text array.
+
+#### Empty id
+
+`default(CourseId)` is never valid; the static check counts it as "Required" and it does not reach the handler. The database does not generate ids either (`ValueGeneratedNever`).
+
+**The database generates no value.** The persistence layer can change over time; for this reason the application generates every value, including ids, sequence numbers and time. An application's own test can check that no column default remains in a schema built by migration (`StoreGenerated.ColumnDefaults`; a column added by migration is filled with a constant, then its default is removed). What the framework enforces is the key (id type, `ValueGeneratedNever`); it does not forbid applications from using database generation in non-key columns, but it is forbidden in the samples and the test applications.
+
+#### Event name and tags
+
+The type in the event record is the event's permanent name: the class name or `[EventName("name", Version = n)]` (the version is in `EventLogRow.Version`; two events with the same name are a build error within one assembly (DW028) and a startup error across assemblies). Tags come from the event's fields of an id type, and the name is derived from the name of the **type**, not of the field (`FromCourseId` → `course:<id>`); plain `string`/`int` "…Id" fields are not tagged. Tags are kept in a separate `EventLogTag` table, with a `(Tag, EventLogId)` index; the filter is `EventTags.Tagged(db, tag)`. The event log has a `(Type, Id)` index. In the event's JSON, enums are written **by name** (even if the order of the members changes, the meaning of a new row does not change; the same format as the API). If a member's name is going to change, `[JsonStringEnumMemberName("OldName")]` preserves the stored name.
+
+**The event id** (`EventLogId`, Deedwork.Core) is also a Guid7 and in SQLite it increases **strictly** in recording order: the pipeline reads the id of the last event under the write lock (outside SQLite, with two commands saved at the same time the order can differ from the recording order; Reference "Concurrency"). If the new Guid7 is not greater than that (same millisecond, clock going backwards), it takes the id a random step of 1 to 2^32 after the last one (`EventLogId.Next`, `EventLogId.Advance`); the step is random because in PostgreSQL two concurrent commands that read the same last id would choose the same id with "+1" and one of them would get a `409` for no reason. The event history is sorted and paged by this id. The text order of the id (database) and its value order are the same. The history table does not show the event id column; it lists the events newest first and shows the time and who caused each one ("Who": the user's id, empty if anonymous). **Exception:** The History tab is a technical view; the raw data of the event (`Data`, JSON) and its tags (`course:<id>`) are shown as they are, so ids are visible here. It is the only exception to the rule "ids are not shown to the user".
+
+**User-defined unique values** (such as a student number) belong to the business domain. The rule rejects a duplicate (`422`); if two records race at the same moment, the unique index catches it and the result is a conflict (`409`, "This record was changed by someone else first"). The provider-specific `IUniqueViolations` recognizes a uniqueness violation (SQLite: `Deedwork.Core.Sqlite` → `AddDeedworkSqlite()`; PostgreSQL: `Deedwork.Core.PostgreSql` → `AddDeedworkPostgreSql()`, which also registers the guard of the append condition; both register provider support, and an application with a context on that provider does not start without the call). Other database errors (a field that cannot be left empty, a foreign key) are not counted as conflicts; they come out as errors. When a race ends in this conflict, the message does not say "number in use"; this was accepted because the race is rare.
 
 ### 4.4 Views (several lists of the same record in the menu)
 
@@ -182,7 +370,7 @@ public record ListTestOrders(TestOrderStatus? Status = null, bool Mine = false) 
 
 - **Filter:** `Name=Value` (name=value), joined with `&` if there are several. The name is the C# name of the parameter; the value is read as in the address (enum member name, number, date `yyyy-MM-ddTHH:mm`,
   text; for bool only `true`: `false` is the same as empty). The framework builds the address (`/testorder?status=Requested`).
-- **Menu and home page:** views are under the entity's entry (a separate card on the home page), in the order of the language. If `For` is given, it is visible only
+- **Menu and home page:** views are under the entity's entry (a separate card on the home page), in the order of the language. If you give `For`, it is visible only
   to someone who can perform that operation. Hiding is a display convenience: anyone authorized for the list query who opens the address sees the list; the list query decides who can see the record
   (narrowing by person or unit is the query's job).
 - **Title:** when the list's filter exactly matches that of a view (the view's values are the same, the other filters are empty; another spelling of the same value also
@@ -193,7 +381,9 @@ public record ListTestOrders(TestOrderStatus? Status = null, bool Mine = false) 
   `[Page]` is in the same assembly).
 - Do not mix up the names: the custom screen suffix `{List}View` (the component that replaces the table) is something else.
 
-**Separate list (`[MenuList]`).** For a case a view cannot express (e.g. "Orders assigned to me": it cannot be expressed with the main list's filters), a list
+#### Separate list (`[MenuList]`)
+
+For a case a view cannot express (e.g. "Orders assigned to me": it cannot be expressed with the main list's filters), a list
 with its own query:
 
 ```csharp
@@ -211,159 +401,6 @@ public record FullTeams(string? Search = null) : IListQuery<TeamRow>;
   a record that can be processed).
 - Custom page: `{List}MenuListPage`, `AppMenuListPage` (parameters `Ctx`, `MenuList`, `Rows`, `Raw`, `Errors`, `Flash`).
 
-### 4.2 Static checks
-
-**Definition.** A static check is a check that can be done with the incoming data alone, without looking at the database or an external system.
-
-**Difference from business rules.**
-
-| Static check (attribute) | Business rule (`Rule.Decide`) |
-|---|---|
-| Capacity at least 1 | Is the course active |
-| E-mail format | Is the student already enrolled |
-| End date is after the start date | Is the course full |
-
-If a check looks at the current state, it is a business rule; if it does not, it is a static check.
-Static checks are **not written** in the business rule, otherwise the same check would stand in two places.
-For example, the "Capacity must be at least 1" check in `DefineCourseRule` moves to `[Min(1)]`.
-
-**Where it runs.** Each static check is written once as an attribute, then it runs in two places:
-
-| | Single-field checks | Multi-field checks (`[Check]`) |
-|---|---|---|
-| **In the browser** | HTML5's own check attributes are generated from the attribute; the browser checks locally | The rule is written structurally into the form (`data-checks`); a small generic script evaluates it as fields change. There is no trip to the server |
-| **On the server** | At the single gate, before the handler, in C# | The same way, with the C# evaluator |
-
-The server reruns all the checks on every submission, without looking at whether the browser checked.
-If there is a violation, the handler is not called at all and the form is rendered again with its errors (`400`, section 5).
-In normal use this does not happen, because the browser performs the same checks before submitting the form. If `400` is seen, either the browser check was bypassed or there is a mismatch between the two sides.
-
-**Single-field checks.**
-
-| Attribute | Type | HTML | C# check on the server | Default message |
-|---|---|---|---|---|
-| (from the type) required | all except `bool` | `required`; for text also `pattern="\s*\S(?:\s\|\S)*"` | text: not empty and at least one character other than whitespace. Number, date, enum: a missing or unparseable value is caught while binding the form (web layer), because in a typed command an `int` field is also 0 when it is missing | "Required" |
-| `[Min(n)]` / `[Max(n)]` | number | `min` / `max` | lower or upper bound, n inclusive | "Must be at least n" / "Must be at most n" |
-| `[MinLength(n)]` / `[MaxLength(n)]` | text | `minlength` / `maxlength` | number of characters (UTF-16 units, as in HTML) | "Must be at least n characters" / "Must be at most n characters" |
-| `[Pattern("[a-z][0-9]+")]` | text | `pattern` | the same expression, applied to the whole value | "Invalid format" |
-| `[Email]` | text | `pattern` with a fixed e-mail expression (not `type="email"`) | the same expression | "Must be a valid e-mail address" |
-
-**Correction (`[Trim]`, `[Digits]`).** It is not a check and produces no error: it corrects the value before the checks.
-
-| Attribute | What it does | Example |
-|---|---|---|
-| `[Trim]` | Removes leading and trailing whitespace (the JavaScript `trim()` set; if only whitespace, an empty text remains, and in a required field "Required") | `"  Alice "` → `"Alice"` |
-| `[Digits]` | Removes every character other than 0-9 (ASCII digits only) | `"0532 123-45-67"` → `"05321234567"` |
-
-- **On the server:** at the single gate, before everything else (the authorization policy can look at the request value: the policy, the static checks and the handler all
-  see the same, corrected value). For a command, a command that returns a value, and a notice; the same on every interface (screen, API, messaging). If there is nothing to correct, the same instance remains,
-  there is no allocation; a command with no field to correct pays nothing (the memory budget did not change in `HotPathAllocationTests`). In error display,
-  the submitted value is the corrected one (the one the check looked at).
-- **In the browser:** `checks.js` applies the same rule when a field is left, on submit with Enter (before the browser's own validation) and on submit
-  (`data-normalize`); it is not applied while typing (so the cursor does not jump). That both sides give the same result is tested with Jint on random texts.
-- **In an intermediate step:** the screen's own validation also corrects first (the same decision as the single gate); the raw input is shown in the form.
-- **Use:** only on a text field, only on a command and a notice (the single gate does not correct a query, so the attribute on a query is a build error, DW021: otherwise the developer would assume it runs).
-- **Pattern of a text area (`[Multiline]`):** `textarea` has no `pattern` attribute; the pattern (including the "must not consist only of whitespace" pattern of a required field)
-  is written with `data-pattern`, and `checks.js` checks it with the same message.
-
-Details that must be followed:
-- **The expression applies to the whole value.** The HTML `pattern` expression is always applied to the whole value; `^`/`$` are not written at the start and end. The C# side also applies the expression to the whole value in the same way.
-- **It must work the same in two engines.** The expressions run with JavaScript in the browser and with the .NET engine on the server. So they are limited to a subset that works the same in both; this is checked at build time (DW021, section 8).
-- **`type="email"` is not used for e-mail.** The browser's own definition of an e-mail is not the same as our C# check. A fixed expression gives the same result on both sides.
-- **`required` is not enough for required text.** A text made only of whitespace passes the `required` check. The `pattern="\s*\S(?:\s|\S)*"` (at least one character other than whitespace) catches it. The expression is written to stay within our own subset; `\S` inside a class such as `[\s\S]` is not in the subset.
-- **An optional field left empty.** Its other checks do not run; the browser behaves the same way. The server takes an empty text as "no value": `null`, or the parameter's default value if it has one.
-- **A `bool` is never required.** An unchecked checkbox is not sent in the form at all and means `false`. HTML `required` would require the box to be checked.
-- **The application's messages, in the page's language.** The browser shows messages in its own language; we do not want that. The messages are written to the field's `data-msg-*` attributes in the page's language (`data-msg-min="Capacity must be at least 1"`; on a page in another language, its translation). A small script in `Deedwork.Core.Web` catches the error through HTML5's constraint interface (the Constraint Validation API) and writes this message into Basecoat's error line (`<p role="alert">`). The messages the server returns are the same texts (in the request's language). The script contains no text: if the server wrote no message, the browser's own message is shown. If the browser cannot parse the value (badInput) or the step does not match (stepMismatch; e.g. sub-second in a date, a fraction in an integer), the message comes from the field's `data-msg-type` attribute; this text is the binding message on the server itself (the constants in the framework's form reader): the server is the single source.
-
-Verification with examples:
-- Examples for every kind of check (required text, boundary values, e-mail, every `[Pattern]`) run in a C# test.
-- **In a real browser** (the framework's browser tests, `ClientChecksTests`, with the installed Chrome): for every expression and for special whitespace (`\u00A0`, `\uFEFF`, `\u3000`, `\u200B`), `\x85`, emoji and Turkish letters, the decision of the HTML `pattern` check is compared with `JsPattern` on the server. The combined "required + own expression" attribute that the page produces is also tested with an expression that allows whitespace.
-- **Two boundary cases that cannot be proved in the browser:**
-  - **Values containing a line break:** The browser strips the line break from a text box. So such a value never comes from the browser; only in a hand-made request does the server's own decision apply.
-  - **Lone surrogate characters:** Playwright's transport layer corrupts them. This case is proved only with .NET tests.
-
-**Multi-field checks.**
-The syntax is the same as `When`, the only difference being that the right-hand side can also be a field:
-
-```csharp
-[Check("EndDate > StartDate", "End date must be after the start date")]
-[Check("MaxStudents >= MinStudents", "The maximum cannot be less than the minimum")]
-public record PlanTerm(DateTime StartDate, DateTime EndDate, int MinStudents, int MaxStudents) : ICommand;
-```
-
-The error is bound to the first field in the expression (`EndDate` above).
-
-**The copy in the browser.** The server writes the rule structurally into the form:
-
-```html
-<form hx-post="/commands/PlanTerm"
-      data-checks='[{"field":"endDate","msg":"End date must be after the start date",
-                     "parts":[{"field":"endDate","kind":"datetime","op":">","other":"startDate","value":null}]}]'>
-```
-
-The `checks.js` script in `Deedwork.Core.Web` does the following:
-- It evaluates the rules as fields change. It reports a violation with HTML5's own mechanism (`setCustomValidity`).
-- So the form is not submitted, as with single-field errors, and the message appears in the same place (`<p role="alert">`).
-
-**The two evaluators carrying the same meaning.** `[Check]` is a closed and small language: 6 comparison operators and `&&`. The comparison rules are the same on both sides:
-- **Numbers** are compared as numbers.
-- **Dates** are compared as date values on the server. In the browser they are compared as text in the `datetime-local` format (`2026-10-17T13:00`). A value without seconds is completed to the format with seconds (`13:00:00`). In this format alphabetical order is the same as chronological order; JavaScript's date parsing differences are avoided.
-- **Texts** are compared by character code order (`StringComparison.Ordinal` in C#).
-- **If one of the two fields is empty,** that comparison is skipped (the other comparisons joined with `&&` still apply). Emptiness is the job of that field's required check.
-
-**Proof of equality.**
-- The shared cases file (record type, values in the form, expected failing fields) runs twice in a single C# test (`ClientChecksParityTests`). The rule JSON that goes to the browser (`ClientChecks.Json`) is used as is: once with the C# evaluator, and once with **the same `checks.js` file** under Jint. Jint is a JavaScript interpreter that runs inside .NET; Node is not needed.
-- If the two evaluators decide differently on a case, the test fails.
-- In addition to the cases file, the same test generates random form values for every command type (CsCheck; when a failure is found it shrinks to the smallest input that still fails): integers above 2^53, `-0`, long decimals, JavaScript whitespace and `\x85`, emoji, lone surrogates. Every counterexample found is added to `check-cases.json`. Jint verifies only the decision logic of checks.js; for regular expressions the independent measure is the real Chrome test.
-- The single-field message of checks.js (`messageFor`) also runs in Jint: the message for a format/step violation given with the attributes the page renders is compared with the error the server gives for text it cannot bind to the same field. That the violation actually occurs in the browser is verified in the Chrome test (`ClientChecksTests.StepMismatchMessages`).
-- Numbers are compared as double on both sides; a `decimal` field is converted to the nearest double as in the browser (so 2^53 and 2^53+1 are considered equal).
-
-### 4.3 Ids
-
-**Type.** Every primary key is a strongly typed id and is written in one line:
-
-```csharp
-public readonly partial record struct CourseId(Guid Value) : IId<CourseId, Guid>;
-```
-
-`From`, `ToString` (`Ids.Format`) and, if the value can be ordered, `IComparable<CourseId>` + `CompareTo` + `< > <= >=` (for text: `string.CompareOrdinal`)
-are generated at build time (`Deedwork.Core.Analyzers`). A member that the type already has is not generated; if `partial` is not written, none of them is generated and the members are written by hand.
-For details and the diagnostics for wrong use (`DW010`, `DW011`), see the README, "The id type in one line".
-
-**Generation.** The handler gets the new id from `IIdProvider<TId>` and passes it to the rule as a ready value; the rule stays pure. A create command does not take the id from the user; it returns the new one as its result:
-
-```csharp
-public class DefineCourseHandler(CommandPipeline<EnrolmentDbContext> pipeline, IIdProvider<CourseId> ids) : ICommandHandler<DefineCourse, CourseId>
-{
-    public Task<Outcome<CourseId>> Handle(DefineCourse cmd, CancellationToken ct = default) => pipeline.Execute(async db =>
-    {
-        var newId = await ids.Next(db, ct);
-        … DefineCourseRule.Decide(cmd, organization, sequence, newId) …
-    }, events => events.OfType<CourseDefined>().Single().CourseId, ct);
-}
-```
-
-**Default generator: Guid7** (`Guid.CreateVersion7(time)`, .NET 10; the time comes from the application's clock: the registered `TimeProvider`, or the system clock if there is none). Ids are ordered by time at millisecond level. The order of ids generated in the same millisecond is not guaranteed, so lists are sorted by a readable field (code, number), not by id. The generator does not have to be in the same assembly as the id type; it replaces the default that an earlier `AddDeedworkCore` provided (call order does not matter). Two generators for the same id (in the same or in separate `AddDeedworkCore` calls) is a startup error; to choose one, call `AddDeedworkIdProvider<TId, X>()`, before or after `AddDeedworkCore`: the conflict is not raised in the `AddDeedworkCore` call, it is kept and reported at startup, so a later choice still resolves it. The same goes for a non-Guid id whose generator is in another assembly: that assembly can be registered before or after the assembly of the id.
-
-**Another generator.** If a feature writes a class that implements `IIdProvider<TId>` for its own id type, `AddDeedworkCore` finds and uses it automatically.
-- Two generators for the same id is a startup error.
-- A non-Guid id type (such as `TicketId(long Value)`) without a generator is a startup error.
-- `services.AddDeedworkIdProvider<TId, TProvider>()` makes an explicit choice (for example a fixed id in tests). It can be called before or after `AddDeedworkCore`, even if the generators found conflict (two for the same id): the choice resolves the conflict whether it comes before or after AddDeedworkCore, because a conflict is reported only at startup, not in the `AddDeedworkCore` call.
-- The generator receives the command's database context (`ValueTask<TId> Next(DbContext db, …)`). This way a generator such as a sequence table can work in the same transaction.
-- The id is generated before the rule; a rejected command uses up a value. This does not matter for Guid7; with a sequence-based generator it leaves a gap.
-
-**One format.** The text form of an id comes from a single place (`Ids.Format`; for Guid, the lowercase `D` format). Addresses, event tags (`course:0192f3a1-…`), event JSON (`{"CourseId":"0192f3a1-…"}`), database columns and forms all use it. Lists of ids in the database (`List<StudentId>`) keep each id in the same format: on SQLite as a JSON array searched in queries with `json_each`, on PostgreSQL as a native text array.
-
-**Empty id.** `default(CourseId)` is never valid; the static check counts it as "Required" and it does not reach the handler. The database does not generate ids either (`ValueGeneratedNever`).
-
-**The database generates no value.** The persistence layer can change over time; for this reason the application generates every value, including ids, sequence numbers and time. The framework's tests (`Deedwork.Core.Tests` → `EventLogIdTests.NothingDbGenerated`, on the model of the test applications) and each application's own test (in the sample `AppModelTests.NothingDbGenerated`, in Auth `SchemaTests`) check this; they also check that no column default remains in a schema built by migration (`StoreGenerated.ColumnDefaults`; a column added by migration is filled with a constant, then its default is removed). What the framework enforces is the key (id type, `ValueGeneratedNever`); it does not forbid applications from using database generation in non-key columns, but it is forbidden in the samples and the test applications.
-
-**Event name and tags.** The type in the event record is the event's permanent name: the class name or `[EventName("name", Version = n)]` (the version is in `EventLogRow.Version`; two events with the same name are a build error within one assembly (DW028) and a startup error across assemblies). Tags come from the event's fields of an id type, and the name is derived from the name of the **type**, not of the field (`FromCourseId` → `course:<id>`); plain `string`/`int` "…Id" fields are not tagged. Tags are kept in a separate `EventLogTag` table, with a `(Tag, EventLogId)` index; the filter is `EventTags.Tagged(db, tag)`. The event log has a `(Type, Id)` index. In the event's JSON, enums are written **by name** (v0.90: even if the order of the members changes, the meaning of a new row does not change; the same format as the API); numbers written before v0.90 are still read, but their meaning still depends on the order. If a member's name is going to change, `[JsonStringEnumMemberName("OldName")]` preserves the stored name.
-
-**The event id** (`EventLogId`, Deedwork.Core) is also a Guid7 and in SQLite it increases **strictly** in recording order: the pipeline reads the id of the last event under the write lock (outside SQLite, with two commands saved at the same time the order can differ from the recording order; README "Concurrency"). If the new Guid7 is not greater than that (same millisecond, clock going backwards), it takes the id a random step of 1 to 2^32 after the last one (`EventLogId.Next`, `EventLogId.Advance`); the step is random because in PostgreSQL two concurrent commands that read the same last id would choose the same id with "+1" and one of them would get a `409` for no reason. The event history is sorted and paged by this id. The text order of the id (database) and its value order are the same. The history table does not show the event id column; it lists the events newest first and shows the time and who caused each one ("Who": the user's id, empty if anonymous). **Exception:** The History tab is a technical view; the raw data of the event (`Data`, JSON) and its tags (`course:<id>`) are shown as they are, so ids are visible here. It is the only exception to the rule "ids are not shown to the user".
-
-**User-defined unique values** (such as a student number) belong to the business domain. The rule rejects a duplicate (`422`); if two records race at the same moment, the unique index catches it and the result is a conflict (`409`, "This record was changed by someone else first"). The provider-specific `IUniqueViolations` recognizes a uniqueness violation (SQLite: `Deedwork.Core.Sqlite` → `AddDeedworkSqlite()`; PostgreSQL: `Deedwork.Core.PostgreSql` → `AddDeedworkPostgreSql()`, which also registers the guard of the append condition; both register provider support, and an application with a context on that provider does not start without the call). Other database errors (a field that cannot be left empty, a foreign key) are not counted as conflicts; they come out as errors. When a race ends in this conflict, the message does not say "number in use"; this was accepted because the race is rare.
-
 ## 5. How results appear on screen
 
 | Server result | HTTP | Screen (the HTML that htmx places) |
@@ -372,12 +409,14 @@ public class DefineCourseHandler(CommandPipeline<EnrolmentDbContext> pipeline, I
 | `Ok` + `[Creates]` | `200` + same headers + `HX-Push-Url: /{entity}/{new id}` | The new record's page is drawn and the address bar switches to it |
 | `Ok` (task) | `200` + `HX-Push-Url: /tasks/{Command}` | "Done" and links to the related records |
 | Static check error (`Outcome.Invalid`) | `400` | The form is redrawn with errors under the fields; the entered values are kept |
-| `Rejected("…")` | `422` | The form is redrawn with the rule's message at the top; values are kept. The rejection of a named rule also carries its code (`Outcome.Rejected.Code`; README "Rules are named"): a custom screen can branch on it |
+| `Rejected("…")` | `422` | The form is redrawn with the rule's message at the top; values are kept. The rejection of a named rule also carries its code (`Outcome.Rejected.Code`; Reference "Rules are named"): a custom screen can branch on it |
 | `Conflict` | `409` | The form shows the message "This record was changed by someone else first" at the top and a "Refresh" button; values are kept. It has two sources: a race at save time and the **seen version** (below) |
 | `Forbidden` (no authorization) | `403` | Command: the form is redrawn in place, with the values kept, with the message "You are not allowed to do this."; a field error is not shown to someone who has no authorization (authorization comes before validation). Exception: an unreadable value (for example text in a number field) returns `400` before the request reaches the gate, and the form's static check errors are shown (unreadable input does not reach the gate). Query (detail, main list, tab, picker, the titles in the confirmation step, the page drawn after success): the 403 page (`ForbiddenPage`). If the page after success is not authorized, the command has still been written; only the page cannot be shown. The text says what happened and how it is put right: in a form and a picker "You are not allowed to do this. The application's administrator grants access."; on a page "You are not allowed to see this page. The application's administrator grants access." and [Home]. A visitor who has not signed in, when the application has a sign-in page (`SignInPath`, section 9), gets "You need to sign in to see this page." and [Sign in] (+ [Register] when `RegisterPath` is set); the link returns to the page asked for |
 | Not found | `404` | An undefined address: "There is no page at this address."; a missing record: "This {entity} does not exist or was deleted." Both have a [Home] link (the id is not written in the text) |
 
-**Closing the dialog.** If the form in the dialog has not changed, a click outside, Esc, "Cancel" and the browser's Back close the dialog as before
+### Closing the dialog
+
+If the form in the dialog has not changed, a click outside, Esc, "Cancel" and the browser's Back close the dialog as before
 (no request goes to the server). If the form has changed (something was typed or chosen in a field of the dialog; the picker's search box does not
 count), they do not close it: what was entered stays, the line "You have unsaved changes." appears inside the dialog with [Discard changes and
 close] and [Back to the form], and the focus moves to "Back to the form"; the browser's confirmation window is not opened, and no dialog opens on
@@ -389,7 +428,9 @@ browser's interface (the closest way, the mouse's back button sent to the browse
 machine (Playwright's Firefox freezes when idle on macOS 27, the installed Firefox is closed to automation by a company policy) and will be
 measured in Linux CI at the first push; Playwright's WebKit was measured instead of Safari.
 
-**Seen version.** If the detail or row record has a `long Version` field (usually `[Hidden]`; the field is optional), the screen carries the version the record had when it was seen (`__seen`) in actions on that record. At save time, before the rule runs, the record's current version is checked; if it is different, nothing is done and `409` is returned. This way an operation based on an old value on the screen (for example "raise the capacity by 1" = seen + 1) cannot silently overwrite someone else's change. Every operation that changes the record raises the version (enrolling a student in a course also changes the course). If the field is not sent, no check is made; a malformed value is `400`. This is not a security measure; it protects against a stale screen. Its counterpart in the core is the internal `SeenVersions.Scope(...)`, which applications do not call; in the trace the decision stage ends with the result `conflict`.
+### Seen version
+
+If the detail or row record has a `long Version` field (usually `[Hidden]`; the field is optional), the screen carries the version the record had when it was seen (`__seen`) in actions on that record. At save time, before the rule runs, the record's current version is checked; if it is different, nothing is done and `409` is returned. This way an operation based on an old value on the screen (for example "raise the capacity by 1" = seen + 1) cannot silently overwrite someone else's change. Every operation that changes the record raises the version (enrolling a student in a course also changes the course). If the field is not sent, no check is made; a malformed value is `400`. This is not a security measure; it protects against a stale screen. Its counterpart in the core is the internal `SeenVersions.Scope(...)`, which applications do not call; in the trace the decision stage ends with the result `conflict`.
 
 **The edit form opens with current values (`[Prefill]`).** By default an action form opens empty. If the command carries `[Prefill(typeof(Source))]`,
 the form opens filled with the record's current values; the user changes only what they want to change:
@@ -402,10 +443,10 @@ public record ChangeCourseCapacity(
     [Label("Yeni kontenjan"), Min(1, "Kontenjan en az 1 olmalı"), Prefill(nameof(GetCourse.CourseDetails.Capacity))] int NewCapacity) : ICommand;
 ```
 
-- **The source** is a detail query with a single id parameter (`IQuery<T?>`); the id is given from the command's id field of the same type. The result
+- **The source** is a detail query with a single id parameter (`IQuery<T?>`); the id comes from the command's id field of the same type. The result
   carries `long Version`: the form carries the version that the prefill read as the seen version, and an intervening change gives `409` (the prefilled value
   does not silently overwrite someone else's change). The source does not have to be the page's detail: if the display differs from the record (the detail shows the role by its name, the command
-  wants its id), a separate edit query is written (in the sample, "Change role": `GetMembershipForEdit`).
+  wants its id), you write a separate edit query (in the sample, "Change role": `GetMembershipForEdit`).
 - **Matching:** for each field, first its own `[Prefill(nameof(…))]`, otherwise the field with the same name in the result; the type must be the same (`T?` ↔ `T`; no conversion).
   Skipped: the source's id field, fixed fields, `[Secret]`, `[Hidden]`, list fields, and fields that are `[DisplayOnly]` in the result.
 - **Read through the single gate and fresh:** the prefill read goes through `IApp` (same authorization) and skips the cache (value and version come from the database). If
@@ -425,7 +466,8 @@ public record ChangeCourseCapacity(
   when leaving the source step and is not repeated on later forward moves; if you return to the same record with "Back" and the read succeeds this time, only the empty fields are filled.
 - Definition errors are found at build time (DW055); the form of an unmarked command does not change and pays no cost.
 
-**Status code principle.**
+### Status code principle
+
 - **`400`:** There is an error the client could have prevented, but the request reached the server. Static check violations, an out-of-range page size and a malformed cursor are in this group.
 - **`422` and `409`:** There is a mismatch with a state the client could not know. A business rule rejection (`422`) depends on the existing records; a conflict (`409`) is someone else's concurrent change.
 
@@ -447,16 +489,21 @@ heading, so the last button stays "Complete").
 - If there is no dependency, the fields come in the order of the command; in a prefilling command (`[Prefill]`) the id of the source record is moved to the front. A circular dependency
   gives a startup error.
 
-**Parameters of the picker list.**
+### Parameters of the picker list
+
 - They are filled from values selected earlier in the flow: an id parameter from the id field of the same entity (by type), the others from the field with the same name.
 - Every parameter that cannot be filled must be optional, otherwise a startup error is raised.
 
-**Options of the picker.** The first line of an option is the list's title alone (`[Title]`, otherwise the first readable column); under it, on a
+### Options of the picker
+
+The first line of an option is the list's title alone (`[Title]`, otherwise the first readable column); under it, on a
 second line, the values of at most 3 additional columns of the row ("value · value", in ink: content). A yes/no column is written with its label
 ("Open: Yes"; the value alone means nothing). The search box has no placeholder (its name is in `aria-label`). If a required picker has a single
 option (there is no next slice, no value selected), that option comes selected.
 
-**Double submit.** Forms, action buttons, task steps and flow screens carry `hx-sync="this:drop"`: a second click before the response arrives is dropped.
+### Double submit
+
+Forms, action buttons, task steps and flow screens carry `hx-sync="this:drop"`: a second click before the response arrives is dropped.
 
 **The state of the task is not kept on the server.**
 - The selected values are carried in the form of the next steps as hidden fields.
@@ -465,7 +512,9 @@ option (there is no next slice, no value selected), that option comes selected.
 - If the command is rejected (`422`) or conflicts (`409`) in the last step, the form comes with a "Start over" link.
 - If a value carried hidden from an earlier step is malformed (`400`), the message is shown at the top of the form with the field's name, because its field is not in this step ("Player: …"); a "Start over" link comes with it (the value cannot be corrected in this step, "Back" goes back only one step).
 
-**Edit task (`[Prefill]`).** If the command prefills, once you move forward from the source record's pick step the following steps open with the record's current
+### Edit task (`[Prefill]`)
+
+If the command prefills, once you move forward from the source record's pick step the following steps open with the record's current
 values; in a later pick step the current id is preselected (in the sample "Change role": a membership is picked, the role step comes with the current
 role). The seen version and which record the prefill was done for are carried between steps in hidden fields and move into the form at confirmation: an intervening
 change gives `409`. When you return to the same record with "Back", the values you changed are kept, and when another record is selected it is filled again. The rules are in section 5,
@@ -492,9 +541,9 @@ Because the command has an id field for both entities, it also appears as an act
 ### 6.1 User flows (experimental)
 
 A process with a single command is a task (`[Task]`; its steps are derived from the command's fields). A process made of several commands or one that branches on the result
-is a **user flow**. One class is written per flow (`UserFlow`, `[UserFlow("menu name")]`); in `Define`, the screens and the transitions between them
-(edges) are defined fluently. The build generator writes the graph to a table (`DeedworkTables.UserFlows`); `Define` is never called at runtime.
-Three working examples are in the Showcase sample application (book an appointment,
+is a **user flow**. You write one class per flow (`UserFlow`, `[UserFlow("menu name")]`); in `Define`, you define the screens and the transitions between them
+(edges) fluently. The build generator writes the graph to a table (`DeedworkTables.UserFlows`); `Define` is never called at runtime.
+The sample applications run three such flows (book an appointment,
 create a refund request, shopping).
 
 ```csharp
@@ -528,14 +577,16 @@ public sealed class AppointmentFlow : UserFlow
 }
 ```
 
-**Screens.** The screen's name is written explicitly (`^[a-z][a-z0-9-]*$`, unique within the flow, cannot be `options`): it is the source of the address and of the custom screen's name.
+#### Screens
+
+You write the screen's name explicitly (`^[a-z][a-z0-9-]*$`, unique within the flow, cannot be `options`): it is the source of the address and of the custom screen's name.
 
 | Kind | What it draws | The value it provides |
 |---|---|---|
 | `Filter<List>("name")` | The list's filter form | The filter's parameters (in the address) |
 | `Choose<List>("name")[.Runs<Command>()]` | The option list (search, next slice on scrolling) | The id of the selected row; with `Runs`, the id the command returned |
 | `List<List>("name")` | A table; a button per row (`RowRuns<Command>("…")`),screen buttons (`Button("…", target)`); if empty the column headings stay and the message is inside the table with the screen's name ("Cart: no records.") | The id the row command returned |
-| `Form<Command>("name", fields…)[.Runs()]` | Only the given fields of the command (if none are given, the fields that are not hidden and that no other screen provides) | The values of the fields (on submit); with `Runs`, the id returned |
+| `Form<Command>("name", fields…)[.Runs()]` | Only the given fields of the command (if you give none, the fields that are not hidden and that no other screen provides) | The values of the fields (on submit); with `Runs`, the id returned |
 | `Confirm<Command>("name")[.Shows<Detail>()]` | A summary of the visible fields that are filled at that moment (for an id, the record's title); with `Shows`, the record's detail and seen version | The id the command returned |
 | `Info("name", "title", "text")` | A title and a text; if you arrived by a rejection or a conflict, first the rule's message | — |
 | `Exit("name", "title")` | The end: a title and links to the pages of the ids that have been provided (entities that have `[Page]`) | — |
@@ -557,7 +608,9 @@ public sealed class AppointmentFlow : UserFlow
 A result without an edge stays on the same screen: an invalid form is redrawn with field errors and `400`, a rejection with the rule's message and `422`, a conflict with
 a "refresh" message and `409`, and an authorization failure with `403`. An external service error without an edge is the `503` page, as on every screen.
 
-**A tab's or a list's partial request.** The pressed tab shows selected at once; the area is `aria-busy` while the request runs, and when the
+#### A tab's or a list's partial request
+
+The pressed tab shows selected at once; the area is `aria-busy` while the request runs, and when the
 answer takes more than ~300 ms the old content dims under "Loading…" with a small indicator (with reduced motion the indicator does not turn; a fast
 answer shows nothing). When the answer is a 4xx or 5xx (except the 503 page and a refusal drawn in place, `data-denied`), the raw body is not shown:
 the area gets the framework's alert "This section couldn't be loaded. Please try again shortly." and [Try again] (asks the same address again); the
@@ -567,7 +620,8 @@ is aborted (the server does not work in vain; this abort is silent), and the old
 area, the selected tab or the address. A body that breaks off after the headers is not handled (known, untested). Client only (`app.js`,
 `deedwork.css`; the texts are in the full page's `#deedwork-texts` template): the partial answer does not grow.
 
-**Values.**
+#### Values
+
 - The key of a provided value comes from the type's name for an id (`DoctorId` → `doctor`), and from the field's name for the others. A query's parameter and the command's
   field are bound by the same name (for an id, by type).
 - Selections, filters, returned ids and the run id (`run`, `UserFlowRunId`) stay in the address; form values are in hidden fields (`__v.*`, raw
@@ -575,16 +629,20 @@ area, the selected tab or the address. A body that breaks off after the headers 
 - An optional field left empty is also carried, with an empty value. When going back, the values that the target provided (and that are not certainly filled before reaching the target) are
   released; the user selects again.
 - A screen's required input must be provided on every path that reaches it (the build checks this). Computed values such as an amount are not carried; the rule computes them.
-- The run id can be given to the command with a `[Hidden] UserFlowRunId? Run` field: the open hold or cart of the same run is found (when a new
+- You can give the run id to the command with a `[Hidden] UserFlowRunId? Run` field: the open hold or cart of the same run is found (when a new
   time slot is chosen with the back key the old one is released, and when you return to the products a second cart is not opened).
 
 **The guarantee is in the rule.** The order of screens is not a guarantee: the address can be changed, and the API does not use the screen at all. Each command's rule checks its own
-precondition (no order before the payment is verified, no second order after the cart is closed; `StepSkipTests` in the showcase).
+precondition (no order before the payment is verified, no second order after the cart is closed).
 
-**Back key and refresh.** The submitted values are kept in the state of the entry in the browser history (`flows.js`; loaded only in an application that has a flow). The browser's back and forward keys bring the screen back with its values; on refresh the restore shell brings the same screen. If a value the screen requires is missing and the entry has no state
+#### Back key and refresh
+
+The submitted values are kept in the state of the entry in the browser history (`flows.js`; loaded only in an application that has a flow). The browser's back and forward keys bring the screen back with its values; on refresh the restore shell brings the same screen. If a value the screen requires is missing and the entry has no state
 (a bookmark, a hand-typed address), you go to the start of the run; a screen whose required values are all in the address opens directly.
 
-**Personal data and shared computers (`FlowValuesInMemory`).** By default, values that are not `[Secret]` (name, phone, national id number) stay in the tab's
+#### Personal data and shared computers (`FlowValuesInMemory`)
+
+By default, values that are not `[Secret]` (name, phone, national id number) stay in the tab's
 browser history: they go away when the tab or the browser is closed, but the browser's "restore previous session" feature (continue where you left off,
 crash recovery, reopen closed tab) can write the history to disk and bring it back. An application that collects personal data and is used on a shared computer
 turns this on:
@@ -597,20 +655,28 @@ When it is on, only a random key is written to the browser history; the values a
 closed. The back and forward keys keep working. The cost: after a page refresh (F5) or a full page load (for example logging in again), when you go back the values are gone and the flow returns to the start. Scope: what happens after the browser is closed is
 guaranteed; another person using a browser that was left open is not the subject of this setting (sign out, close the tab).
 
-**Edit screen (`[Prefill]`).** If the command of a `Form<Command>` screen prefills, the screen opens with the current values of the record selected on an earlier screen
+#### Edit screen (`[Prefill]`)
+
+If the command of a `Form<Command>` screen prefills, the screen opens with the current values of the record selected on an earlier screen
 (the source's id must arrive filled on that screen by every path: DW055). The seen versions are carried in `__sv.{key}` (the version and the id it belongs to), and which record the prefill was done for is carried
 for each screen in `__prefilled.{screen}` hidden fields and in the browser history: when you return to the same
 record with "Back" or the back key, what you typed is kept, and with another record it is filled again. The command is checked only with the versions of its own ids (on confirmation also those of `Shows`);
 on a conflict on a form screen that runs the command the version stays (resubmitting is `409` again), and when the screen is opened again it is filled with the current value. A custom flow screen draws these carriers with
 `State.Hidden(Screen.Name)`. The rules are in section 5, "The edit form opens with current values".
 
-**Menu and authorization.** Flows are in the menu in the same group as tasks, in the order of the language. If the start screen's list or command is not authorized, it is hidden in the menu
+#### Menu and authorization
+
+Flows are in the menu in the same group as tasks, in the order of the language. If the start screen's list or command is not authorized, it is hidden in the menu
 (a convenience). A flow screen is not an operation and does not return its own 403; each command and query is authorized at the single gate in its own call.
 
-**Texts.** Titles come from the label of the list or the command. `Info`/`Exit` texts and button labels are written in the definition in the default language
-and go into the translation file (`[UiText]`); the texts of the cancel dialog belong to the framework.
+#### Texts
 
-**The Next button.** When the screen has exactly one way on of its own (`Next` or `Ok`) and no conditional edge (`When`, `WhenEmpty`), the button
+Titles come from the label of the list or the command. You write `Info`/`Exit` texts and button labels in the definition in the default language;
+they go into the translation file (`[UiText]`); the texts of the cancel dialog belong to the framework.
+
+#### The Next button
+
+When the screen has exactly one way on of its own (`Next` or `Ok`) and no conditional edge (`When`, `WhenEmpty`), the button
 names the target screen: "Next: {the target's title}". When the next screen depends on a condition (or the target has no title or is the exit),
 the button stays "Next" and carries `data-next="branch"`. Rejection, conflict, unavailable and back edges are not branches (they are error and
 return paths). The confirmation screen's button is "Complete".
@@ -618,11 +684,15 @@ return paths). The confirmation screen's button is "Complete".
 **Checks** (section 8): DW043 format (accepted spelling, screen name, `Start`), DW044 type and edge, DW045 graph and value (an unreachable screen, a non-exit screen that leads nowhere,
 a required input not provided on every path), DW046 a secret field needed on another screen, DW055 the source's id not certainly filled on a prefilling form screen. At startup, only what the build could not see.
 
-**Cost.** An application with no flow pays nothing: addresses are not mapped, the script is not loaded, the table is empty (`NoFlowsNoCost`).
+#### Cost
+
+An application with no flow pays nothing: addresses are not mapped, the script is not loaded, the table is empty (tested).
 
 **Custom screen:** section 9 (`AppFlow`, `{Flow}{Screen}Screen`).
 
-**Map.** The developer tools' architecture page draws each flow as a map of screens and transitions (`/_deedwork/architecture?userflow={Flow}`; README
+#### Map
+
+The developer tools' architecture page draws each flow as a map of screens and transitions (`/_deedwork/architecture?userflow={Flow}`; Reference
 "Developer tools and the catalog").
 
 ## 7. Addresses
@@ -648,9 +718,11 @@ Every screen address can return 403: a query that the single gate rejects is the
 | `GET /flows/{Flow}/{screen}/options/{field}` | The options of a flow screen (`choice` for Choose, the field's name for a picker field of a form) |
 | `GET /{entity}/{id}/tabs/{List}`, `GET /{entity}/{id}/live`, `GET /forms/…`, `GET /pick/…` | Always return a fragment; opening them on their own is meaningless |
 | The addresses of a screen add-on (for example `GET /operator/stuck`, `Deedwork.Messaging.Web`) | The package's pages, in the same group and with the same rules (section 9.2) |
-| The addresses of a package that generates its own screens (for example `GET /batch`, `GET /anybatch/{id}`, `Deedwork.Batch`) | Ordinary entity screens: the package's assembly is given to `AddDeedworkScreens` (section 9.3) |
+| The addresses of a package that generates its own screens (for example `GET /batch`, `GET /anybatch/{id}`, `Deedwork.Batch`) | Ordinary entity screens: give the package's assembly to `AddDeedworkScreens` (section 9.3) |
 
-**Hidden fields.** The single source of the names is `FormFields`; a custom screen does not write them by hand, it uses `ScreenLinks` (`ScreenLinks.Form`, `ScreenLinks.Values`, `ScreenLinks.Command`, `ScreenLinks.VersionOf`).
+### Hidden fields
+
+The single source of the names is `FormFields`; a custom screen does not write them by hand, it uses `ScreenLinks` (`ScreenLinks.Form`, `ScreenLinks.Values`, `ScreenLinks.Command`, `ScreenLinks.VersionOf`).
 
 | Field | Meaning |
 |---|---|
@@ -665,16 +737,16 @@ Every screen address can return 403: a query that the single gate rejects is the
 - If the page number or the cursor is malformed, `400` is returned (the principle in section 5). The page size is not read from the query.
 - **`404` is returned only if the resource requested by the address does not exist:** a record with no such id (`/course/{nonexistent id}`), a malformed id (`/course/c1`), or an undefined entity, command or list name.
 - **If no record matches the filter, screens return `200`**; the table keeps its column headings and the message is a single cell inside the table spanning all the columns and starts with the list's name ("Students: no records."; an empty list does not lose its frame and says what is empty). The create button is in the same screen's heading; no second button is added to the message. An empty tab offers no action (a tab request does not load the detail). `204` is not used for this on screens, because htmx does not place a `204` and the earlier results would stay on the screen. In the JSON API (`Deedwork.Api`) an empty list returns `200` + an empty array; `204` only for a command that returns no value.
-- **Antiforgery:** Command, task step and flow screen submits (POST) require an antiforgery token. The token is added to every htmx request through `hx-headers:inherited` on the `<body>` of the full page (the `RequestVerificationToken` header).
+- **Antiforgery:** Command, task step and flow screen submits (POST) require an antiforgery token. The framework adds the token to every htmx request through `hx-headers:inherited` on the `<body>` of the full page (the `RequestVerificationToken` header).
 - Because the same address returns both a full page and a fragment, responses carry `Vary: HX-Request`. On restore from history (`HX-History-Restore-Request`) a full page is returned; the region that changes is `<main hx-history-elt>`.
-- `hx-push-url` is used when moving between pages; the browser's back button works.
-- **The JSON API is in a separate package** (`Deedwork.Api`; the decision is in section 11): a thin layer over the same single gate (`IApp`), with the same decisions as the screen (`SameBehaviorTests`).
+- The screens use `hx-push-url` when moving between pages; the browser's back button works.
+- **The JSON API is in a separate package** (`Deedwork.Api`; the decision is in section 11): a thin layer over the same single gate (`IApp`), with the same decisions as the screen (tested on both interfaces).
 
 ## 8. Definition checks: at build time, the rest at startup
 
-Every definition rule that is known at build time is checked at build time (working rule: a check that can be done at build time is not left to startup or runtime). At startup, only what the build cannot see is checked: which assemblies enter a screen or a module, an entity or event in another assembly, the model that EF builds. The only fallback: if the build ran without the analyzer, the application does not start (`CompiledTables.Analyzed`). If a rule is silenced with `#pragma`, startup does not check it again. The screen model skips a broken definition without crashing: a `[Creates]` that does not return the new id is not placed on the screen (a "has no place on screen" warning), and a `When` that cannot be parsed becomes an unconditional action (the decision is still made at the gate).
+The build checks every definition rule that it can know (working rule: a check that can be done at build time is not left to startup or runtime). At startup, the framework checks only what the build cannot see: which assemblies enter a screen or a module, an entity or event in another assembly, the model that EF builds. The only fallback: if the build ran without the analyzer, the application does not start (`CompiledTables.Analyzed`). If you silence a rule with `#pragma`, startup does not check it again. The screen model skips a broken definition without crashing: a `[Creates]` that does not return the new id is not placed on the screen (a "has no place on screen" warning), and a `When` that cannot be parsed becomes an unconditional action (the decision is still made at the gate).
 
-**At build time (error; the code does not build):**
+### At build time (error; the code does not build)
 
 - Event (DW028): more than one `Apply` or `Create`; `Create` takes parameters or does not return the new record; `Apply`/`Create` touches an `[OutsideEvents]`
   table; the `[EventName]` name is empty or its version is less than 1; two events in the build have the same name (DW031; the name of an unmarked event is its type's name);
@@ -694,7 +766,9 @@ Every definition rule that is known at build time is checked at build time (work
 - The record's title (DW068): more than one `[Title]` in a record; `[Title]` on an id, `[Hidden]`, `[Secret]` or list field. Not repeated at startup:
   if silenced, the model takes the first `[Title]` (only a display defect).
 
-**At build time (information; the build does not break):** a detail result of a query with `[Page]`, or a list row carrying an id field, has no
+### At build time (information; the build does not break)
+
+A detail result of a query with `[Page]`, or a list row carrying an id field, has no
 `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and the record has another readable text field (DW069): the title
 is probably a code. When the code is the record's name (for example an order's number), `[Title]` goes on that field.
 - Filling an edit form (DW055): the source is not `IQuery<T?>` with a single id parameter; the command has no single id field of that type; the result has
@@ -712,7 +786,9 @@ is probably a code. When the code is the record's name (for example an order's n
   - The browser's `v` flag rules also apply: inside a class, `( ) [ ] { } / | -` are written with an escape, and consecutive punctuation such as `&&` or `!!` is not used.
   - **The server's counterpart:** for `\s`, JavaScript's whitespace set is used (not .NET's: `\x85` is not in it, `\uFEFF` is). Characters outside the BMP count as one character, as in JavaScript.
 
-**At startup** (what the build cannot see). The framework itself (`AddDeedworkCore`, and `UseDeedworkModel` while the model is built) collects these in a `CoreStartupException`:
+### At startup (what the build cannot see)
+
+The framework itself (`AddDeedworkCore`, and `UseDeedworkModel` while the model is built) collects these in a `CoreStartupException`:
 
 - Two handlers for the same command or query.
 - Two generators for one id type; no generator for a non-Guid id.
@@ -739,16 +815,19 @@ At run time a **warning**; in a test an **error** if the test asserts that the s
 
 ## 9. Server-side structure
 
-**Projects.**
+### Projects
+
 - `Deedwork.Core` (package): the attributes, the code that builds the screen model, the C# implementation of the static checks, the startup validation. It does not depend on the web.
 - `Deedwork.Core.Web` (package, ASP.NET Core): the general Razor components, the addresses (section 7), the error message script, the htmx and style files.
-- The application's web project (in the sample application, the host web project: it combines two modules) starts the application: `AddDeedworkCore(features)` + `AddDeedworkScreens(features)` + `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `MapDeedworkScreens()`. Static files come before routing so that a file in the web root is served first: `/app.css` has a dot and does not match the `/{entity}` route (letters only), but a file whose name is only letters would. The database settings are read with `builder.ReadDbSettings(defaultPath)` (`Db:Path`, `Db:Reset`; the keys are in `DbSettings`). `Db:Reset` is valid only in the development environment; if it is on in another environment, the application does not start and no data is deleted.
-- `MapDeedworkScreens` returns an endpoint group; an endpoint convention can be added to the group (for example a rate limit). Authorization is not added to the group: it is asked only at the single gate, and the screen and the API get the same decision; an application that requires sign-in says so in its policy (Auth in the sample: nothing for anonymous users). If `AddDeedworkCore` or `AddDeedworkScreens` is missing, `MapDeedworkScreens` gives an error at startup that says what to do.
+- The application's web project (in the sample application, the host web project: it combines two modules) starts the application: `AddDeedworkCore(features)` + `AddDeedworkScreens(features)` + `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `MapDeedworkScreens()`. Static files come before routing so that a file in the web root is served first: `/app.css` has a dot and does not match the `/{entity}` route (letters only), but a file whose name is only letters would. The host reads the database settings with `builder.ReadDbSettings(defaultPath)` (`Db:Path`, `Db:Reset`; the keys are in `DbSettings`). `Db:Reset` is valid only in the development environment; if it is on in another environment, the application does not start and no data is deleted.
+- `MapDeedworkScreens` returns an endpoint group; you can add an endpoint convention to the group (for example a rate limit). The framework does not add authorization to the group: only the single gate asks it, and the screen and the API get the same decision; an application that requires sign-in says so in its policy (Auth in the sample: nothing for anonymous users). If `AddDeedworkCore` or `AddDeedworkScreens` is missing, `MapDeedworkScreens` gives an error at startup that says what to do.
 - Screen settings follow the options pattern (`IOptions<DeedworkScreenOptions>`): multiple `AddDeedworkScreens` calls merge the settings and do not overwrite the earlier ones; the screen model is built from all `AddDeedworkScreens` assemblies; `Stylesheet` cannot be empty (checked at startup). Test helpers extend the setting with `PostConfigure`. Optional `SignInPath` and `RegisterPath`: the application's sign-in and registration pages; when given, the 403 page of a visitor who has not signed in carries sign-in and registration links. The link carries the local address to come back to the page asked for: every `{return}` in the path is replaced by the escaped address (e.g. `/Account/Login?ReturnUrl={return}`), otherwise `return=` is added; only for a GET request and only a local path (for a fragment request, the page in htmx's `HX-Current-URL` header). The sample Auth sets them without overriding the application's own setting.
-- A module's custom screens can live in its own screen library (in the sample, `Enrolment.Web`, which is not a running application): the host adds the assembly to `DeedworkScreenOptions.ComponentAssemblies`. Another module (Auth in the sample) in the same application gives its own screens with `AddDeedworkScreens(assembly)`; entity pages merge by id type (the actions and tabs of one module are placed on the page of the other).
+- A module's custom screens can live in its own screen library (in the sample, a screen library that is not a running application): the host adds the assembly to `DeedworkScreenOptions.ComponentAssemblies`. Another module (Auth in the sample) in the same application gives its own screens with `AddDeedworkScreens(assembly)`; entity pages merge by id type (the actions and tabs of one module are placed on the page of the other).
 - An application that writes its features directly in the web project also works (the framework's own test application is like this).
 
-**Rendering.** Razor components only produce HTML on the server (`RazorComponentResult`); Blazor's browser-side interaction is not used.
+### Rendering
+
+Razor components only produce HTML on the server (`RazorComponentResult`); Blazor's browser-side interaction is not used.
 
 General components (in the `Deedwork.Core.Web` package):
 
@@ -771,14 +850,18 @@ General components (in the `Deedwork.Core.Web` package):
 
 All of them depend only on the screen model; they contain no course or student information.
 
-**User and authorization.** `AddDeedworkScreens` makes the request's user the current user (`HttpContext.User`, anonymous outside a request); it replaces only the framework's default (`AnonymousUser`), and the application's own `ICurrentUser` registration is kept; it does not matter whether it is called before or after `AddDeedworkCore`. Authentication belongs to the application (for example `UseAuthentication`); the sign-in requirement is also written into the authorization policy, not the group (above). Screens do not show what the user cannot use (`ScreenAccess`, per request):
+### User and authorization
+
+`AddDeedworkScreens` makes the request's user the current user (`HttpContext.User`, anonymous outside a request); it replaces only the framework's default (`AnonymousUser`), and the application's own `ICurrentUser` registration is kept; it does not matter whether it is called before or after `AddDeedworkCore`. Authentication belongs to the application (for example `UseAuthentication`); you also write the sign-in requirement into the authorization policy, not the group (above). Screens do not show what the user cannot use (`ScreenAccess`, per request):
 - Name level (`AccessStage.Request`): asked once per request on screen addresses, for all commands and lists in the screen model (never asked in the default policy). An entity whose main list is not authorized is absent from the menu (side menu and home page); a tab whose list is not authorized is absent (the page opens with the first allowed tab); a form that cannot be completed is not offered: if the command is not authorized, or the list of a picker the user has to fill is not authorized, the action, create button and task are not shown. The id pinned by the page and the given values (`CommandButton.Values`) are not counted.
 - Record level (`AccessStage.Display`, record: row or detail, `RecordState.Read`): on the entity page, detail × actions, and on the main list and tabs, the page's rows × the actions of the row's entity are asked before drawing. The rows are asked only if a custom component draws them: a custom table (`{List}View`, `AppTable`) or a custom page that takes the rows (`{Entity}ListPage`/`AppListPage` on the main list, `{Entity}Page`/`AppEntityPage` on the first tab of the entity page). The general table draws no button in a row; if it were asked, the answers would not be used. This way, rules such as "no Delete on a record of another branch" also work on the screen; the rule looks at the record's field (the field must be in the row/detail). A record that is not loaded (a custom screen drawing other records) falls back to the name-level decision: the button can be visible, and the server still rejects.
 - Hiding is a convenience, authorization is on the server: the single gate and the pipeline ask again on every command and query. If `ScreenAccess` is not registered (drawing outside a screen address), everything is treated as allowed.
 - Custom screens read the same decision with `ScreenAccess.Of(services)`: `Allows(name)`, `CanUse(command, entity, inputs)`, `CanShow(command, record, entity, inputs)`. A custom page must give `ActionBar` the `Actions` that the address provides (filtered at the record level); if it gives `Entity.Actions` directly, there is no record-level hiding.
 - Cost: if a policy is given, per request as many name questions as the number of commands + lists in the model, plus detail × actions and (only if a custom component draws them) rows × actions as record questions (at most 20 rows per page). The user's permissions are loaded once per request (`IAccessPolicy.Load`; every query and command in the request uses the same load) and the questions are answered in memory; those that cannot be decided in memory are asked in a single batch at each pre-load (name questions, detail, the page's rows) (`AreAllowed`). In a policy that writes only `IsAllowed`, every question goes to it one by one.
 
-**Custom screen.** Every screen slot can be customized. A component that follows the naming rule takes the place of the general component; no registration is needed. A slot is replaced at up to two levels: **one by one** (only the screen of one entity or command) or **application-wide** (all screens of that kind); a slot with no one-by-one name in the table below exists only application-wide. The order of precedence: one by one → application-wide → the framework's general component. The component takes the same parameters as the general one and is a `.razor` file. If the slices are in a project that compiles Razor, it goes in the slice's folder; if the slices are a plain library (so that the domain layer is not tied to ASP.NET), it stays in the web project and that assembly is added to `DeedworkScreenOptions.ComponentAssemblies` (in the sample, `Enrolment.Web/Screens`). In both cases it must be added to the scan list of the CSS build.
+### Custom screen
+
+You can customize every screen slot. A component that follows the naming rule takes the place of the general component; no registration is needed. A slot is replaced at up to two levels: **one by one** (only the screen of one entity or command) or **application-wide** (all screens of that kind); a slot with no one-by-one name in the table below exists only application-wide. The order of precedence: one by one → application-wide → the framework's general component. The component takes the same parameters as the general one and is a `.razor` file. If the slices are in a project that compiles Razor, it goes in the slice's folder; if the slices are a plain library (so that the domain layer is not tied to ASP.NET), it stays in the web project, and you add that assembly to `DeedworkScreenOptions.ComponentAssemblies`. In both cases, add it to the scan list of the CSS build.
 
 | Slot | Application-wide | One by one (example) | Parameters it takes |
 |---|---|---|---|
@@ -799,7 +882,9 @@ All of them depend only on the screen model; they contain no course or student i
 
 `{Entity}` is the name of the id type without `Id` (`CourseId` → `Course`).
 
-**Reusable parts.** A custom page does not have to be written from scratch; the framework's general pages are also built from these parts:
+### Reusable parts
+
+You do not have to write a custom page from scratch; the framework's general pages are also built from these parts:
 
 | Part | What it draws |
 |---|---|
@@ -808,28 +893,32 @@ All of them depend only on the screen model; they contain no course or student i
 | `ResponsiveMenu` | The menu's container: in place on a wide screen, in the panel the menu button opens on a narrow screen; a custom layout gets the phone layout with it (section 9.4) |
 | `CreateButtons`, `FilterForm`, `RowsSlot` | The main list's create buttons, filters, table |
 | `Pager` | Numbered paging (previous / page X / Y / next; the total on a single page). A custom screen that draws its own list does not copy it: `<Pager Rows="Rows" BaseUrl="@BaseUrl" Target="@Target" PushUrl="PushUrl" />`; the page address is `Pager.Url(BaseUrl, page)` (for example a command's return) |
-| `DetailCard`, `ActionBar`, `TabBar`, `TabPanel` | The entity page's detail card, action buttons (their conditions evaluated by the server; `Return` and `Seen` can be given), tabs (when the tab changes, the selected mark changes too: the tab response redraws the bar out of band) |
-| `ActionButton` | The button of a single action (opens the form). If `Subject` (a detail or a row) is given, it evaluates the condition with it and takes the seen version from it; if the condition cannot be evaluated with that record, it names the missing field. `Return` can be given |
+| `DetailCard`, `ActionBar`, `TabBar`, `TabPanel` | The entity page's detail card, action buttons (their conditions evaluated by the server; it also takes `Return` and `Seen`), tabs (when the tab changes, the selected mark changes too: the tab response redraws the bar out of band) |
+| `ActionButton` | The button of a single action (opens the form). If you give `Subject` (a detail or a row), it evaluates the condition with it and takes the seen version from it; if the condition cannot be evaluated with that record, it names the missing field. It also takes `Return` |
 | `CommandButton` | Sends the command without a form (`Values` + the pinned id + return + seen version). It keeps the action's condition; with a confirmation text the button opens a popover (the text, [Cancel] with the focus, the action button that sends; no browser window and no extra request); on a rejection, an invalid value or a conflict, it opens in a dialog with the form message |
 | `FormSlot`, `CommandForm`, `FieldInput`, `Picker` | The form and its fields (with the static check attributes and the messages in the page's language) |
 | `Dialog`, `Flash` | The dialog (where forms open, `#dialog-body`) and the status message |
 
-**Contract (htmx and security).** The document skeleton (scripts, style, antiforgery token) is always in the framework; `AppShell` changes only the layout in the body and must show the content inside `MainArea` (htmx's target is `#main`, with `hx-history-elt` for the back button). A page that opens forms (the `ListPage` and `EntityPage` slots) must contain a `Dialog`. The parts already carry these ids.
+### Contract (htmx and security)
 
-- Custom components are looked up in the assembly given to `AddDeedworkScreens`; other assemblies are added to `DeedworkScreenOptions.ComponentAssemblies`, or individual components are given to `DeedworkScreenOptions.Components`.
+The document skeleton (scripts, style, antiforgery token) is always in the framework; `AppShell` changes only the layout in the body and must show the content inside `MainArea` (htmx's target is `#main`, with `hx-history-elt` for the back button). A page that opens forms (the `ListPage` and `EntityPage` slots) must contain a `Dialog`. The parts already carry these ids.
+
+- The framework looks up custom components in the assembly given to `AddDeedworkScreens`; add other assemblies to `DeedworkScreenOptions.ComponentAssemblies`, or give individual components to `DeedworkScreenOptions.Components`.
 - Two components with the same name make the application fail to start.
 - **A new member on the public surface is added as an `init` property** (the rule is for the public surface of all packages): the records
   that have Razor parameters (`FieldModel`, `CommandModel`, `EntityModel` …), the framework's events (such as `InboxMessageRetried`; the JSON reader gives the same result, the stored
   format does not change), the data records of the add-on contract (`Deedwork.DevTools.Abstractions`: `CatalogFlow` …) and public constructors (`CommandPipeline`:
   a new dependency is not an optional parameter but a property of the settings object or a new constructor; the old signature stays as a hidden overload).
   Adding a positional parameter or an optional parameter breaks precompiled code (binary incompatible). If a member is made `required`, code that calls the constructor
-  from outside breaks; it is written as breaking in the release note. The rule becomes binding from 1.0 (version policy, README); until then the version stays 0.x, where an intermediate release can still be breaking.
+  from outside breaks; it is written as breaking in the release note. The rule becomes binding from 1.0 (version policy, Reference); until then the version stays 0.x, where an intermediate release can still be breaking.
 - A custom form (`{Command}Form`, `AppForm`) receives the seen version only if it defines a `Seen` parameter; then it must carry it with the hidden field named `FormFields.Seen`. A custom form that does not define it works as before (without the protection); however, if a custom form that falls on a command with prefill (`[Prefill]`) does not define `Seen`, the application does not start (a filled but versionless submission would overwrite a change that came in between). If it also defines the prefill's notice (`Notice`), it receives it; the filled values arrive through the existing `Raw` parameter.
 - A custom picker (`{List}Picker`, `AppPicker`) that falls on the picker of a command with prefill must define the `Preselected` (`(string Key, string Title)?`) parameter, otherwise the application does not start (today's record would not be visible if it is not in the first slice); `Skip` (the id to skip in the list) is optional.
 - If an action's condition is to be evaluated with a list row, the row must carry the fields that the condition reads (`Condition.CanEvaluate`, `Condition.Fields`).
-- A component whose name looks like a custom screen but fits nowhere (a typo: `CoursPage`, `AppShel`) is written as a warning at startup (`deedwork.startup.unmatched_override`, 1002).
+- For a component whose name looks like a custom screen but fits nowhere (a typo: `CoursPage`, `AppShel`), the framework logs a warning at startup (`deedwork.startup.unmatched_override`, 1002).
 
-**Client side.** The JavaScript sent to the browser is limited to these (an application that has user flows also gets the framework's flow script, for the back button and page refresh):
+### Client side
+
+The JavaScript sent to the browser is limited to these (an application that has user flows also gets the framework's flow script, for the back button and page refresh):
 - htmx 4.0.0
 - `checks.js`: showing the check messages in the page's language and evaluating multi-field checks (section 4.2)
 - `app.js`: the dialog opens when a form arrives in it and is emptied when it closes; the close button (`data-close-dialog`) and closing on a click outside it (`data-backdrop-close`); a changed form does not close (section 5 "Closing the dialog"); the hint of a scrolling table container (one size observer); it copies the dialog's warning and the flow's leave confirmation from the full page's text template (`#deedwork-texts`) to their place; a form whose request runs is `aria-busy`; pressing a tab that is not selected writes `?tab=` to the page's address once the tab arrives (from the button's `hx-get`; the server writes no address per tab); while a tab or a list page loads the area is `aria-busy` at once and, after ~300 ms, its old content dims
@@ -841,18 +930,19 @@ never touches the area); the menu panel (`ResponsiveMenu`) closes when htmx chan
 
 Dialogs are opened with the native `<dialog>` element.
 
-**Style.**
+### Style
+
 - Tailwind v4 + Basecoat (the plain HTML counterpart of shadcn components: `btn`, `field`, `input`, `select`, `table`, `dialog`, `combobox`).
 - The package carries the framework's style layer (`deedwork.css`; it imports Basecoat and adds the rules of the visual standard, section 9.4), Basecoat and the list of class names its components use; before the build it copies them into the project's `obj/deedwork/styles/` folder (the `DeedworkStyles` target), and the application's Tailwind entry points at that fixed path ([Getting started](/getting-started), "Styles for screens").
 - The error state is shown by Basecoat's convention: `aria-invalid="true"` on the field, `data-invalid` on the container, and `<p role="alert">` below it. Only the message and the control's border are red; the label stays ink (section 9.4).
 - The htmx and Basecoat files are put into the project with a pinned version; no CDN is used at run time. The versions and licenses are in the package's `THIRD-PARTY-NOTICES.md` (the license texts in its `licenses/` folder).
-- The CSS is built in the application's web project, because the class names of both the general components and the application's custom screens must be scanned. The package does not ship a Tailwind compiler: the application runs its own (the standalone Tailwind CLI 4.x, which needs no Node, or `npx @tailwindcss/cli`). If `wwwroot/app.css` is missing, a warning is written at startup in development (log 1006) and the screens appear unstyled.
+- The CSS is built in the application's web project, because the class names of both the general components and the application's custom screens must be scanned. The package does not ship a Tailwind compiler: the application runs its own (the standalone Tailwind CLI 4.x, which needs no Node, or `npx @tailwindcss/cli`). If `wwwroot/app.css` is missing, the framework writes a warning at startup in development (log 1006) and the screens appear unstyled.
 
 ### 9.1 Browser tests
 
 The `Deedwork.Core.Web.BrowserTesting` package starts the application in a separate process on a real port and drives the installed Chrome (headless) with Playwright. The tests of a collection share a single browser and run in sequence. Each test closes its own tab; at the end the browser and the application process are closed.
 
-Test classes derive from `BrowserTest<TDb>` and open the tab with its `Open`; the tab (`BrowserPage`) keeps the console errors and the POST paths that were sent. Expected console messages are declared with `ExpectConsoleError` (for 409 and 422, `BrowserPage.Conflict409`, `Unprocessable422`; the texts depend on the Chrome version). On a failed test, the screenshot and the Playwright trace are kept as `TestResults/browser/<Namespace.Class.Method>.png/.zip`. The shared helpers are in `ScreenExpect`: `DialogOpen`, `LoadAllOptions` (all slices of the picker), `ColumnCells` (finds the column from its header).
+Test classes derive from `BrowserTest<TDb>` and open the tab with its `Open`; the tab (`BrowserPage`) keeps the console errors and the POST paths that were sent. You declare expected console messages with `ExpectConsoleError` (for 409 and 422, `BrowserPage.Conflict409`, `Unprocessable422`; the texts depend on the Chrome version). On a failed test, the screenshot and the Playwright trace are kept as `TestResults/browser/<Namespace.Class.Method>.png/.zip`. The shared helpers are in `ScreenExpect`: `DialogOpen`, `LoadAllOptions` (all slices of the picker), `ColumnCells` (finds the column from its header).
 
 Process safety:
 - The application is started inside a small guard shell. If the test process is closed by force (cancellation, hang timeout), the guard closes the application within one second at most. This was measured by killing `testhost` with `kill -9`: none of Chrome, the Playwright driver and the application remained.
@@ -874,20 +964,20 @@ registration adds `IScreenAddOn` (`TryAddEnumerable`); the application only writ
 - **Rendering:** `ScreenResults.Page` (full page or the `#main` fragment; `Ctx` is added; the component itself wraps its content in `Shell`), `ScreenResults.Fragment` (always a fragment, without that context),
   `ScreenResults.NotFound`, `ScreenResults.BadRequest`: the same path as the framework's pages (`Vary: HX-Request`, and the antiforgery token on a full page).
 - **Authorization:** the presentation layer does not ask for authorization; the package's addresses run commands and queries only through the single gate (`IApp`).
-- **Every page that renders the menu must be in the screens group:** if a page that renders `Shell` (the menu) is attached outside the screens group, authorization
+- **Every page that renders the menu must be in the screens group:** if you attach a page that renders `Shell` (the menu) outside the screens group, authorization
   is not loaded on that request and the menu treats every entry as allowed (for example "Courses" and "Stuck work" for a person who is not signed in). A package that has its own page
-  therefore attaches its addresses through the add-on. In the sample application the sign-in pages work the same way (`Auth.Web`: `AuthScreens`; they were attached in a separate group before).
+  therefore attaches its addresses through the add-on. In the sample application the sign-in pages work the same way.
 - **Cost (what you do not use, you do not pay):** in an application without an add-on, the names asked, the menu and the addresses do not change. In an application with an add-on, the add-on's names
   are asked only where needed: on the package's own addresses all of them; on any other address, only the menu entries' names on a full page and none
-  on a fragment request (the menu is rendered only on a full page). The lists of names are built once at startup (no list per request). Asking all of them on every request added allocation to every fragment
-  request in the sample application; with this rule the allocation budget of `TaskAllocationTests` did not change.
-- **CSS:** the package's classes are added to the application's Tailwind entry. The NuGet package does not contain the components' source: it copies its class-name list into the project's `obj/deedwork/styles/` folder and the entry adds it with `@source "../obj/deedwork/styles/deedwork-messaging-classes.txt";` ([Getting started](/getting-started), "Styles for screens").
+  on a fragment request (the menu is rendered only on a full page). The framework builds the lists of names once at startup (no list per request). Asking all of them on every request added allocation to every fragment
+  request in the sample application; with this rule the sample's screen allocation budget did not change.
+- **CSS:** add the package's classes to the application's Tailwind entry. The NuGet package does not contain the components' source: it copies its class-name list into the project's `obj/deedwork/styles/` folder and the entry adds it with `@source "../obj/deedwork/styles/deedwork-messaging-classes.txt";` ([Getting started](/getting-started), "Styles for screens").
 
 ### 9.3 Packages that generate their own screens (batch jobs, `Deedwork.Batch`)
 
 The package's requests are written with the framework's ordinary attributes, and its pages come from the naming rules: there is no add-on (`IScreenAddOn`) and no new component.
 The application gives the package's assembly to the screens: `AddDeedworkScreens(typeof(Deedwork.Batch.BatchRequests).Assembly)`. The package's requests are framework requests
-(`[assembly: FrameworkAssembly]`): with that line they appear on the screens; in the API they are opened only when `DeedworkApiOptions.Framework` is turned on (it is off by default). Authorization is at the single gate, by request name; hiding in the menu and on the button
+(`[assembly: FrameworkAssembly]`): with that line they appear on the screens; in the API they are opened only when you turn `DeedworkApiOptions.Framework` on (it is off by default). Authorization is at the single gate, by request name; hiding in the menu and on the button
 is a convenience.
 
 | Screen | Request | Content |
@@ -911,7 +1001,9 @@ Basecoat is not changed) and in the components; the application gets them with t
 (`basecoat-vega.css`) still builds but does not get the framework's layer: these rules do not apply and the menu is invisible on a wide screen (the
 menu's container is a closed `popover`; the rule that shows it in place on a wide screen is in `deedwork.css`, and the button that opens it exists only on a narrow screen).
 
-**Colour roles.** The interface is neutral; colour comes from content and meaning.
+#### Colour roles
+
+The interface is neutral; colour comes from content and meaning.
 
 | Role | Variable | Where |
 |---|---|---|
@@ -922,7 +1014,7 @@ menu's container is a closed `popover`; the rule that shows it in place on a wid
 
 A custom screen keeps the same split: data the user reads and acts on is ink and does not get `text-muted-foreground`.
 
-The application's colour is a single variable. It is written in the application's Tailwind entry, after the entry line and **unlayered**
+The application's colour is a single variable. You write it in the application's Tailwind entry, after the entry line and **unlayered**
 (Basecoat's theme variables are unlayered; a rule inside a layer cannot override them):
 
 ```css
@@ -935,16 +1027,22 @@ The application's colour is a single variable. It is written in the application'
 The primary button and the focus ring come from this colour (`--ring` = `--primary`). The framework does not check the chosen colour: text on
 it must be at least 4.5:1, and the colour itself at least 3:1 against the background (the focus ring has this colour too).
 
-**Focus.** On every element focused with the keyboard the ring has the brand colour and is opaque: Basecoat's ring at 50% opacity stayed at 1.5:1 on
+#### Focus
+
+On every element focused with the keyboard the ring has the brand colour and is opaque: Basecoat's ring at 50% opacity stayed at 1.5:1 on
 a white background (WCAG 2.4.7 and 1.4.11 ask for at least 3:1). Focusable elements without a Basecoat ring (a plain link, a card, `summary`, the
 table's scroll region, the skip link) get a 2 px outline. The rule is in Tailwind's `utilities` layer: the application's own
 `focus-visible:ring-…` utility still wins.
 
-**Skip to content.** The first element of a full page is the "Skip to content" link (`WebTexts.SkipToContent`): invisible until focused, it
+#### Skip to content
+
+The first element of a full page is the "Skip to content" link (`WebTexts.SkipToContent`): invisible until focused, it
 shows at the top left on the first Tab, and Enter moves the focus to the content area (`#main`, `MainArea`). The framework draws it before the
 layout: a custom layout (`AppShell`) gets it too, as long as it shows the content inside `MainArea` (the contract, above).
 
-**Phone layout.** No page overflows sideways at any width (down to 320 px); a wide table scrolls in its own box. The menu is drawn once: on
+#### Phone layout
+
+No page overflows sideways at any width (down to 320 px); a wide table scrolls in its own box. The menu is drawn once: on
 a wide screen it stays in place, on a narrow screen it is hidden and the "Menu" button at the top of the page opens it as a panel from the left.
 The container is an HTML `popover`, so no script is needed: Esc, a click outside and the return of the focus come from the browser. When htmx
 changes the page, or when the screen becomes wide (a phone turned sideways), `app.js` closes the panel; without JavaScript the panel stays open
@@ -973,12 +1071,15 @@ and a link opens the full page.
 - The breakpoint is Tailwind's `md` (48rem by default, 768 px): if the application changes `--breakpoint-md`, the menu follows it. The touch
   target rule (below) and the widening query of `app.js` are fixed at 48rem (a media query cannot read a variable).
 
-**Table container.** The general table (`Table`) is in a scroll container; the container takes the focus, so that it can also be scrolled with
+#### Table container
+
+The general table (`Table`) is in a scroll container; the container takes the focus, so that it can also be scrolled with
 the keyboard, and is a named region (`role="region"`, its name is `Table.Label`; `RowsSlot` gives the list's name). A custom screen that draws its
 own table (`AppTable`, `{List}View`) uses `Table` with `Label` or puts its table in the same container:
 `<div class="table-container" tabindex="0" role="region" aria-label="…">`. When the container overflows sideways, a short line right after it appears ("The table scrolls sideways →", `[data-scroll-hint]`); it is hidden when it does not overflow (the one observer of `app.js`). A custom screen gets the same behaviour by putting the same line after its container.
 
-**Sizes.**
+#### Sizes
+
 - No text is smaller than 13 px (the badge and the menu's section heading are 13 px).
 - On a touch screen or a narrow screen (`pointer: coarse` or narrower than 48rem) buttons, inputs, selects, text areas, menu and language links
   are at least 44 px high; for a check box or radio button the clickable area, with its label, is 44 px. Icon buttons get only the 44 px height.
@@ -986,17 +1087,23 @@ own table (`AppTable`, `{List}View`) uses `Table` with `Label` or puts its table
 - The dialog's title (`h2`) is larger than a field label; the page's title is `h1`.
 - A long menu entry wraps inside its own box (it does not run over the menu's edge); an entry is at least 36 px (44 px on touch).
 
-**Forms.** The gap to the next field is at least twice the gap between a label and its own box (the form `gap-6`; in the filter form `gap-y-6`
+#### Forms
+
+The gap to the next field is at least twice the gap between a label and its own box (the form `gap-6`; in the filter form `gap-y-6`
 between rows, `gap-x-3` side by side): which label belongs to which box is read from the spacing. While its request runs, the submit button keeps
 its label and the focus (it is not `disabled`), shows a small indicator after its label, and the form is `aria-busy` (`app.js`); with reduced
 motion the indicator does not turn. A required field's label carries `*` (not read to a screen reader; the field is already `required`); at the top of
 the form "Fields marked * are required." is written once, only when the form shows a required field.
 
-**Motion.** For a user who chose reduced motion (`prefers-reduced-motion: reduce`) transitions and animations take zero time and scrolling is
+#### Motion
+
+For a user who chose reduced motion (`prefers-reduced-motion: reduce`) transitions and animations take zero time and scrolling is
 instant (Basecoat's smooth scrolling is turned off). No appear-on-scroll animation is used, so nothing stays hidden. Frequent surfaces change at
 once in every motion setting: a table row has no colour transition and a tab button none; other buttons keep their press transition (150 ms).
 
-**Measuring test.** These rules are measured in the browser: overflow at five widths (1440, 1024, 768, 390, 320, with a wide table probe),
+#### Measuring test
+
+These rules are measured in the browser: overflow at five widths (1440, 1024, 768, 390, 320, with a wide table probe),
 the focus ring's contrast, the skip link, the menu on a phone, text size, the contrast of ink and grey (content is ink), touch targets (touch at 390
 and 1024, mouse at 1440), the colours of a form with errors, reduced motion, the contrast of the default brand colour, the dialog's title, a cut-off
 control and the hint of a scrolling box (at five widths), the frame of an empty list and its message starting with the list's name, the gap
@@ -1008,7 +1115,9 @@ overflow, a cut-off control and the hint of a scrolling box at five widths, 13 p
 contrast with the page's own colours, text inside its box in a drawing and readable on its fill, the focus ring. The
 measurement is the framework's internal test; it is not offered to consumers in the browser testing package.
 
-**Not taken.** The rules come from the general principles of [taste-skill](https://github.com/Leonxlnx/taste-skill) 2.5.1 (MIT); the ones
+#### Not taken
+
+The rules come from the general principles of [taste-skill](https://github.com/Leonxlnx/taste-skill) 2.5.1 (MIT); the ones
 specific to a marketing site and the ones that do not fit a data screen were not taken:
 
 | Rule | Why it was not taken |
@@ -1024,67 +1133,56 @@ specific to a marketing site and the ones that do not fit a data screen were not
 
 ### 9.5 Interface rulebook
 
-How the screens look and behave is bound to an interface rulebook: a general book with rule ids (names and text, one leading action, spacing and
-visibility, screen states, feedback and trust, box-and-arrow drawings; severities blocking, should fix, note) and its annex adapted to the
-framework (widths 390 and 1280 px, the decisions on its conflicts with this document, the exceptions written into the annex). What is shown (which
-screen, field, button) stays in this document; if a rule requires changing it, this document changes first. If the annex and the book conflict,
-the annex wins.
-
-**Gate.** A change to a screen is checked before it is merged into the main branch. The automatic part is the browser measurement in section 9.4:
-once a rule is bound to a measurement, a regression stops the merge whatever its severity. The rules not yet bound to a measurement are reviewed
-with the screen's narrow and wide captures and its accessibility tree; a blocking violation that the change brings stops the merge. Behaviour
-rules (focus, lost input, feedback time) are not "passed" from a capture; they are probed in the browser. The violations that exist today are an
-owned debt list, closed in order, and do not stop a new change.
+The generated screens follow a set of interface rules: one leading action per screen, spacing and visibility, screen states (empty, loading,
+failed), feedback and trust. The rules that can be measured are checked in a real browser (section 9.4); the decisions they led to are in
+section 11.
 
 ## 10. The sample application's screens
 
-What the naming rules and attributes turn into in an application (the annotated source, the screens that result, the actual HTML output)
-is in the sample application's own documentation. The course and student
-examples in this document come from there as well.
+The course and student examples in this document come from the sample application (course enrolment). Its book shows what the naming
+rules and attributes turn into there (operations, rules, who can do what, the screens' flows): [The sample application's book](/sample-book/en/).
 
-Working examples of the user flows (section 6.1) are in the showcase sample (no sign-in; book an appointment, create a return
-request, shopping). Start it by running the showcase's web project; the flows are in the menu.
+The sample applications also run the user flows of section 6.1 (book an appointment, create a return request, shopping).
 
 ## 11. Decisions
 
-When a decision changes, the old one is not deleted: the new decision is written, and the old one and the reason for the change move to the "Superseded decision and reason" column, with evidence where there is any.
-All decisions were made while this document was being written.
+The design decisions behind the screens; the last column gives the decision each one replaced and why.
 
-| Topic | Decision | Date | Superseded decision and reason |
-|---|---|---|---|
-| Screen path | **htmx + HTML generated on the server.** No description is sent to the browser. Reason: not everything loads at once, it fits the slice structure, the front end knows no screen logic, and the static checks are defined once, in C# (the browser only evaluates what the server writes into the page) | | First a single JSON description + React, then a JSON description per screen + React + JSON Schema. Reason: everything loaded at once and the front end knew screen logic (see "Options considered and not chosen"). |
-| Button visibility | The server evaluates the `When` condition while rendering; if the condition is false, the button is not put into the HTML. | | "The front end evaluates the `When` condition" (the JSON description path). Reason: once the screen path moved to htmx, the front end does not know conditions; the button is rendered on the server. Evidence: `ScreensTests` checks that the server puts the button in or leaves it out according to the condition. |
-| Static checks | Every check that can be done with the data alone is written once as an attribute. Single-field checks run in the browser as HTML5 attributes, multi-field checks with `checks.js`; on the server they run in C#. A shared example test that runs with Jint proves the two evaluators agree (section 4.2) | | — |
-| Status codes | A static check error is `400` (something the client could have prevented), a business rule rejection is `422`, a conflict is `409` (a situation the client could not know) | | — |
-| HTML generation | Razor components, on the server only (`RazorComponentResult`) | | — |
-| Style | Tailwind v4 (single-file compiler) + Basecoat | | — |
-| htmx version | 4.0.0, the exact version pinned. Note: on npm the default (`latest`) tag was still 2.0.11 on the day of verification; 4.0.0 is on the `next` tag. Because this is a new project, 4 was chosen to avoid the cost of a 2→4 migration | | — |
-| JSON API | A separate package `Deedwork.Api`: a thin layer over the single gate; an empty list is `200` + an empty array | | "None for now; if added, an empty list is `204`". Why it changed: the API arrived later; the decision to return an empty list as `204` was not carried out there, and in the code an empty list is `200` + an empty array (`ApiReplies`). The reason is not recorded. |
-| Empty result (screens) | `200` + "No records". `404` is only for a record requested by id and not found, and for an undefined address | | Proposed: `204` when a search result is empty. Why it changed: on an HTML screen `204` makes htmx leave the area unchanged, so the user would not see "No records". In the JSON API `204` answers a command that returns no value; an empty list there gets a normal response with an empty array (row "JSON API"). |
-| Antiforgery | On. The token is sent with `hx-headers:inherited` | | — |
-| Ids | Strongly typed (`IId<TSelf, TValue>`), a hand-written one-line `record struct`; no extra library. Always generated by the system; Guid7 by default. If a feature writes its own `IIdProvider<TId>`, `AddDeedworkCore` finds it; tests select with `AddDeedworkIdProvider` (section 4.3) | | The id was text the user typed (course "c1", student "s1"). Reason: an id should not be assigned or changed by the user; readable values became a separate business field (course code, student number). |
-| Event id | The event record's id is a Guid7 generated by the application and strictly increasing in write order (`EventLogId`, section 4.3) | | A sequence number given by the database. Reason: the persistence layer can change, and the database should generate no value; the order is kept by forcing each id to be greater than the last one (measured: Guid7 does not increase within the same millisecond). |
-| Value generated by the database | None: ids, order and time are generated in the application; a test checks it | | — |
-| .NET version | .NET 10 (LTS). Moved because .NET 8 support ends on 10 November 2026 and for `Guid.CreateVersion7()` | | — |
-| Projects | The framework is a set of packages (`Deedwork.Core`, which does not depend on the web, `Deedwork.Core.Web`, the provider packages and the optional packages: messaging, cache, developer tools, test packages); the sample application has two modules that do not know each other (Enrolment, Auth), a neutral contract, and a host that combines and publishes the two; the framework's tests do not depend on this sample application (the tree in the README) | | Earlier: the sample was a single Enrolment project (library, web, console). Reason for the change: the sign-in and authorization module Auth was added and Enrolment must not know it; the host combines the two modules, and the console demo was removed. Before that: `Deedwork.Core`, `Deedwork.Core.Web`, `Deedwork.Api` and the console demo in the same project. Reason: to separate the framework from the sample; the framework's tests should not depend on the sample. |
-| Missing label (in the default language) | An error in tests, a warning at runtime | | — |
-| `AvailableCourses` tab | Stays on the student page | | — |
-| Form prefill | Supported: a command can declare a source query, and its edit form then opens with the record's current values | | "Not in v1". Why it changed: the feature was added later; the reason is not recorded. |
-| Interface rulebook | How the screens look and behave is bound to an interface rulebook with rule ids and its framework annex; a gated rule: a regression of a rule bound to a measurement and a blocking violation that the change brings stop the merge, today's violations are owned debt (section 9.5) | 2026-11-22 | — |
-| Closing the dialog | A changed form does not close on a click outside, Esc, "Cancel" or Back; a warning line inside the dialog (section 5) | 2026-11-23 | "Closes on a click outside and is emptied when it closes" (review 2026-10-28 E6; the ban on inline event handlers is kept). Why: what was entered was lost (UI rule book) |
-| Confirmation text | `Confirm` is written inside the dialog or the button's popover; the browser's confirmation window is not opened | 2026-11-23 | The browser's `confirm()` window (`hx-confirm`), on top of the open dialog. Why: a window on top of a window |
-| Empty table | The column headings stay, "No records." is inside the table | 2026-11-23 | "No records." instead of the table (2026-10-17). Why: an empty list lost its frame (HAL-02) |
-| Selected tab | In the page's address (`?tab=`); reload and Back return to the same tab; a tab refused at record level shows the refusal only in the tab area | 2026-11-23 | "A tab has no address of its own" (2026-10-17). Why: reload and Back went back to the first tab (UI rule book) |
-| Empty list message and empty home page | The message names the list ("Students: no records."); a home page without entries says what is going on and the way (a sign-in link, or ask the administrator) | 2026-11-23 | The same "No records." everywhere; only a heading on an empty home page. Why: what was empty and the next action were not said (UI rule book) |
-| Step button | "Next: {the next step's name}"; in a flow whose next screen depends on a condition "Next" (marked as a branch) | 2026-11-23 | "Next". Why: the button did not name its result (UI rule book) |
-| Form spacing and the working button | The gap between fields ≥ 2 × the gap inside a field; while a request runs an indicator on the button, the form `aria-busy`, no `disabled` | 2026-11-23 | The form `gap-4`, a button without an indicator. Why: which field a label belonged to was unclear; the working button gave no feedback (UI rule book) |
-| Refusal and not-found texts | 403: what happened and who grants access; a sign-in link for a visitor who has not signed in (`SignInPath`); 404: an undefined address and a missing record get different sentences, with a home link | 2026-11-23 | "You are not allowed to see this page." / "The record you are looking for does not exist." Why: the way out was not said (HAL-05, AD-03) |
-| The record's title | The field marked `[Title]` (in the detail and the row); otherwise the first readable field. The title is not repeated on the card; at build time DW068 (placement) and DW069 (a title that looks like a code, information) | 2026-11-24 | "The page title is the first readable field of the detail". Why: the student's title was the number ("Student u06H09DS8Y1Y7N5J"; rule book AD-01) |
-| Required field and the option's extra columns | `*` in a required field's label, a note once at the top of the form; an option's extra columns under the name on a second line, as values (yes/no with its label); no placeholder in the picker's search box | 2026-11-24 | Required fields unmarked; "Label: value" on the name's line; the placeholder "Search". Why: rule book AD-11, AD-04, AD-10 |
-| Motion on frequent surfaces | A table row and a tab change at once in every motion setting; other buttons keep their press transition | 2026-11-24 | Transitions were zero only with reduced motion. Why: the rule book (no motion on frequent surfaces) |
-| Loading and failing tabs and lists | While loading `aria-busy`, after 300 ms dimmed content + "Loading…"; on a 4xx/5xx (except 503 and a refusal drawn in place), on a request with no answer and on an outside abort the framework's alert + [Try again]; the area's latest request wins | 2026-11-24 | Nothing changed while loading; the raw body of a failed answer was put into the tab; a request with no answer left the area without a message; a late answer of an older tab request was drawn under the other tab's address. Why: the rule book's edge cases (user decision, from a mockup); the selected tab in the address |
+| Topic | Decision | Superseded decision and reason |
+|---|---|---|
+| Screen path | **htmx + HTML generated on the server.** No description is sent to the browser. Reason: not everything loads at once, it fits the slice structure, the front end knows no screen logic, and the static checks are defined once, in C# (the browser only evaluates what the server writes into the page) | First a single JSON description + React, then a JSON description per screen + React + JSON Schema. Reason: everything loaded at once and the front end knew screen logic (see "Options considered and not chosen"). |
+| Button visibility | The server evaluates the `When` condition while rendering; if the condition is false, the button is not put into the HTML. | "The front end evaluates the `When` condition" (the JSON description path). Reason: once the screen path moved to htmx, the front end does not know conditions; the button is rendered on the server. Evidence: a test checks that the server puts the button in or leaves it out according to the condition. |
+| Static checks | Every check that can be done with the data alone is written once as an attribute. Single-field checks run in the browser as HTML5 attributes, multi-field checks with `checks.js`; on the server they run in C#. A shared example test that runs with Jint proves the two evaluators agree (section 4.2) | — |
+| Status codes | A static check error is `400` (something the client could have prevented), a business rule rejection is `422`, a conflict is `409` (a situation the client could not know) | — |
+| HTML generation | Razor components, on the server only (`RazorComponentResult`) | — |
+| Style | Tailwind v4 (single-file compiler) + Basecoat | — |
+| htmx version | 4.0.0, the exact version pinned. Note: on npm the default (`latest`) tag was still 2.0.11 on the day of verification; 4.0.0 is on the `next` tag. Because this is a new project, 4 was chosen to avoid the cost of a 2→4 migration | — |
+| JSON API | A separate package `Deedwork.Api`: a thin layer over the single gate; an empty list is `200` + an empty array | "None for now; if added, an empty list is `204`". Why it changed: the API arrived later; the decision to return an empty list as `204` was not carried out there, and in the code an empty list is `200` + an empty array (`ApiReplies`). The reason is not recorded. |
+| Empty result (screens) | `200` + "No records". `404` is only for a record requested by id and not found, and for an undefined address | Proposed: `204` when a search result is empty. Why it changed: on an HTML screen `204` makes htmx leave the area unchanged, so the user would not see "No records". In the JSON API `204` answers a command that returns no value; an empty list there gets a normal response with an empty array (row "JSON API"). |
+| Antiforgery | On. The token is sent with `hx-headers:inherited` | — |
+| Ids | Strongly typed (`IId<TSelf, TValue>`), a hand-written one-line `record struct`; no extra library. Always generated by the system; Guid7 by default. If a feature writes its own `IIdProvider<TId>`, `AddDeedworkCore` finds it; tests select with `AddDeedworkIdProvider` (section 4.3) | The id was text the user typed (course "c1", student "s1"). Reason: an id should not be assigned or changed by the user; readable values became a separate business field (course code, student number). |
+| Event id | The event record's id is a Guid7 generated by the application and strictly increasing in write order (`EventLogId`, section 4.3) | A sequence number given by the database. Reason: the persistence layer can change, and the database should generate no value; the order is kept by forcing each id to be greater than the last one (measured: Guid7 does not increase within the same millisecond). |
+| Value generated by the database | None: ids, order and time are generated in the application; a test checks it | — |
+| .NET version | .NET 10 (LTS). Moved because .NET 8 support ends on 10 November 2026 and for `Guid.CreateVersion7()` | — |
+| Projects | The framework is a set of packages (`Deedwork.Core`, which does not depend on the web, `Deedwork.Core.Web`, the provider packages and the optional packages: messaging, cache, developer tools, test packages); the sample application has two modules that do not know each other (Enrolment, Auth), a neutral contract, and a host that combines and publishes the two | Earlier: the sample was a single Enrolment project (library, web, console). Reason for the change: the sign-in and authorization module Auth was added and Enrolment must not know it; the host combines the two modules, and the console demo was removed. Before that: `Deedwork.Core`, `Deedwork.Core.Web`, `Deedwork.Api` and the console demo in the same project. Reason: to separate the framework from the sample. |
+| Missing label (in the default language) | An error in tests, a warning at runtime | — |
+| `AvailableCourses` tab | Stays on the student page | — |
+| Form prefill | Supported: a command can declare a source query, and its edit form then opens with the record's current values | "Not in v1". Why it changed: the feature was added later; the reason is not recorded. |
+| Interface rules | How the screens look and behave follows a set of interface rules; the rules that can be measured are checked in a real browser (section 9.5) | — |
+| Closing the dialog | A changed form does not close on a click outside, Esc, "Cancel" or Back; a warning line inside the dialog (section 5) | "Closes on a click outside and is emptied when it closes" (the ban on inline event handlers is kept). Changed because what was entered was lost (UI rule book) |
+| Confirmation text | `Confirm` is written inside the dialog or the button's popover; the browser's confirmation window is not opened | The browser's `confirm()` window (`hx-confirm`), on top of the open dialog. Changed because it opened a window on top of a window |
+| Empty table | The column headings stay, "No records." is inside the table | "No records." instead of the table. Changed because an empty list lost its frame |
+| Selected tab | In the page's address (`?tab=`); reload and Back return to the same tab; a tab refused at record level shows the refusal only in the tab area | "A tab has no address of its own". Changed because reload and Back went back to the first tab (UI rule book) |
+| Empty list message and empty home page | The message names the list ("Students: no records."); a home page without entries says what is going on and the way (a sign-in link, or ask the administrator) | The same "No records." everywhere; only a heading on an empty home page. Changed because the message did not say what was empty or what to do next (UI rule book) |
+| Step button | "Next: {the next step's name}"; in a flow whose next screen depends on a condition "Next" (marked as a branch) | "Next". Changed because the button did not name its result (UI rule book) |
+| Form spacing and the working button | The gap between fields ≥ 2 × the gap inside a field; while a request runs an indicator on the button, the form `aria-busy`, no `disabled` | The form `gap-4`, a button without an indicator. Changed because it was unclear which field a label belonged to, and the working button gave no feedback (UI rule book) |
+| Refusal and not-found texts | 403: what happened and who grants access; a sign-in link for a visitor who has not signed in (`SignInPath`); 404: an undefined address and a missing record get different sentences, with a home link | "You are not allowed to see this page." / "The record you are looking for does not exist." Changed because the text did not say the way out |
+| The record's title | The field marked `[Title]` (in the detail and the row); otherwise the first readable field. The title is not repeated on the card; at build time DW068 (placement) and DW069 (a title that looks like a code, information) | "The page title is the first readable field of the detail". Changed because the student's title was the number ("Student u06H09DS8Y1Y7N5J") |
+| Required field and the option's extra columns | `*` in a required field's label, a note once at the top of the form; an option's extra columns under the name on a second line, as values (yes/no with its label); no placeholder in the picker's search box | Required fields unmarked; "Label: value" on the name's line; the placeholder "Search". Changed to follow the UI rule book |
+| Motion on frequent surfaces | A table row and a tab change at once in every motion setting; other buttons keep their press transition | Transitions were zero only with reduced motion. Changed to follow the rule book (no motion on frequent surfaces) |
+| Loading and failing tabs and lists | While loading `aria-busy`, after 300 ms dimmed content + "Loading…"; on a 4xx/5xx (except 503 and a refusal drawn in place), on a request with no answer and on an outside abort the framework's alert + [Try again]; the area's latest request wins | Nothing changed while loading; the raw body of a failed answer was put into the tab; a request with no answer left the area without a message; a late answer of an older tab request was drawn under the other tab's address. Changed to cover the rule book's edge cases and to keep the selected tab in the address |
 
-**Options considered and not chosen.**
+### Options considered and not chosen
 
 | Option | Why it was not chosen |
 |---|---|

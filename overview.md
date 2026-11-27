@@ -1,7 +1,7 @@
 # Deedwork
 
-Deedwork is an event-based application framework for .NET 10. Every change is made by a command: the command passes its rules, is
-written as events, and records are updated from the events. Commands and queries run through a single gate (`IApp`); screens and the
+Deedwork is an event-based application framework for .NET 10, inspired by the dynamic consistency boundary (DCB) pattern. Every change
+is made by a command: the command passes its rules, is written as events, and records are updated from the events. Commands and queries run through a single gate (`IApp`); screens and the
 API call that gate, messaging and caching plug in behind it, so they behave the same on every surface. Analyzers check most rules at
 build time.
 
@@ -59,15 +59,18 @@ claude plugin marketplace add deedwork/deedwork.github.io
 claude plugin install deedwork@deedwork --scope project
 ```
 
-## Unsigned packages
+Team setup, pinning a release, updates and other tools (Cursor, Codex): [AI tools](/reference#ai-tools).
 
-The assemblies are unsigned (no strong name). Sibling packages access each other's internal members, and any assembly that carries an
-allowed name gets the same access. This is not a security boundary and was accepted knowingly; internal members are not part of the
-public contract and can change between versions without notice.
+## No strong names
+
+The packages are not author-signed; nuget.org adds its own repository signature to every package it hosts. The assemblies have no strong
+name, which modern .NET does not require. Sibling packages access each other's internal members. Internal members are not a security
+boundary: any assembly with an allowed name can call them, and they can change between versions without notice.
 
 ## Other pages
 
 - [Reference](/reference): anatomy of a slice, running commands and queries, the API, multiple languages, concurrency, batch jobs, the diagnostics table
+- [AI tools](/reference#ai-tools): the Claude Code plugin, its versions, and the skills for other tools
 - [Getting started](/getting-started), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
 - [Screens](/ui-standard), [Messaging](/messaging), [Caching](/caching), [Read trail](/read-trail),
   [External data sources](/external-sources), [Telemetry](/telemetry)

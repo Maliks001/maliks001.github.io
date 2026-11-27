@@ -1,13 +1,16 @@
 ---
 name: "deedwork-diagnostics"
-description: "Use when the build reports a DW diagnostic (DW001-DW069) or a Deedwork startup error (CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException): what each code wants, the right fix, and the wrong fix (usually suppressing it). Covers the core analyzers and the caching analyzers."
+description: "Use when the build reports a Deedwork diagnostic (DW001-DW069) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
 when_to_use: "Any error or warning whose id starts with DW, or a startup exception from the framework."
+metadata:
+  author: "Deedwork"
+  tags: "roslyn analyzers, diagnostics, startup errors, dotnet, deedwork"
 ---
 
 # Deedwork diagnostics: what each code wants
 
 Deedwork checks at build time everything that the source code can prove (analyzers in `Deedwork.Core.Analyzers` and `Deedwork.Caching.Analyzers`,
-attached automatically to every project that references `Deedwork.Core` / `Deedwork.Caching`). In this repository warnings are errors. Startup checks
+attached automatically to every project that references `Deedwork.Core` / `Deedwork.Caching`). Startup checks
 only what the build cannot see (DI registrations, the EF model, settings).
 
 ## General rules
@@ -26,7 +29,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 
 | Code | Severity | What it wants | Right fix | Wrong fix |
 |---|---|---|---|---|
-| `DW001` | Error | A record's key is an id type | `XId : IId<XId, Guid>` key (skill `deedwork-data`); parts of a record are `[Owned]`/`[ComplexType]`, keyless `[Keyless]` | `int`/`Guid`/`string` key with suppression |
+| `DW001` | Error | A record's key is an id type | `XId : IId<XId, Guid>` key (see [the id type](https://deedwork.github.io/reference#the-id-type-in-one-line-short-form)); parts of a record are `[Owned]`/`[ComplexType]`, keyless `[Keyless]` | `int`/`Guid`/`string` key with suppression |
 | `DW002` | Error | An event carries the id of every record it creates (`Create`) or changes (`Apply`) | Add the id field (`BookId BookId`) to the event | Load the record elsewhere and write it in the handler |
 | `DW003` | Error | That id is not nullable | `BookId`, not `BookId?` | Default value to dodge null |
 | `DW004` | Error | Business code (handlers, events, subscribers, rules) does not read `[OutsideEvents]` tables | Model the data as a real record changed by events | Reading it through raw SQL |
@@ -37,7 +40,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW009` | Error | `Create()` does not return a part of a record; a part parameter's `[PartKey]` is in the event | Event changes the owner; add the key field (`int LineNo`) | Give the part its own id just to silence it |
 | `DW010` | Error | An id contract names its own type | `struct BookId : IId<BookId, Guid>` | `IId<OtherId, Guid>` |
 | `DW011` | Error | A `partial` id can be completed | `readonly partial record struct XId(Guid Value)`, containing types `partial`, no alias, not `file` | Write half the members by hand |
-| `DW012` | Warning | At most 10 events from the input per command | Split the command, or a batch (`Decision.Batch`); data-sized work: follow-up | Raise `DeedworkAnalyzerMaxEvents`; justified `#pragma` only when the count is provably ≤ 10 |
+| `DW012` | Warning | At most 10 events from the input per command | Split the command, use a batch (`Decision.Batch`), or, for work sized by stored data, use follow-up work | Raise `DeedworkAnalyzerMaxEvents`; justified `#pragma` only when the count is provably ≤ 10 |
 | `DW013` | Error | A cached handler/personalizer takes only person-independent services | `VaryBy` resolver; handler takes the key value | Inject `ICurrentUser` and suppress (one person's data to another) |
 | `DW014` | Error | Command handlers, subscribers and slices do not call cached queries | Read from `db` in the slice | Suppress without re-reading (justified narrow `#pragma` + re-read only for a preview) |
 | `DW015` | Error | A cached query's dependencies are known and change by events | `[Cached(DependsOn = [typeof(X)])]`; do not cache event-log/outside-events reads | Long `Ttl` instead |
@@ -89,7 +92,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW061` | Error | Handlers and `CommandPipeline<>` are used only behind the gate (`IApp`): not requested (constructor, `[Inject]`/`@inject`, service provider) or called (`Handle`, `Execute`) from other code | Run the request with `IApp`. Allowed: a wrapper implementing every handler interface of what it wraps; a command or notice handler's own pipeline (with its nested types and lambdas). Test and framework projects are exempt | Only with a justified `#pragma warning disable DW061` |
 | `DW062` | Error | A book chapter is well formed: `[Chapter("…")]` on a class deriving `Chapter`; `Define` has only `c.Record<…>()`, `c.Step<…>()`, `c.Flow<…>()` statements; a step is a command or query (not a notice), once; `After` is another chapter and the chain does not loop; `Record<T>`'s `T` is a record with a process readable from code (an event assigns its status field a constant, an action's `When` uses it); a `Step<X>` is not already covered by the chapter's `Record<>` | Fix the definition; use `Step<…>` for requests without a process; drop a step the record already covers | Suppress (a flawed chapter is left out of the book) |
 | `DW063` | Off (Warning) | Every command and query handled in the assembly is in one of its chapters (`Step<…>`, or covered by a `Record<…>`) | Add it to the chapter whose story it belongs to | Add a meaningless chapter just to silence it |
-| `DW064` | Warning | A test project that sets up a test application (`TestApp<TDb>.Start`) and references an assembly with named rules has scenarios | Write the module's scenarios (`Scenarios`, skill `deedwork-testing`); only a framework's own test project uses `[assembly: NoScenarioCoverage("reason")]` | A project-level waiver in a module's test project |
+| `DW064` | Warning | A test project that sets up a test application (`TestApp<TDb>.Start`) and references an assembly with named rules has scenarios | Write the module's scenarios (`Scenarios`, skill `deedwork-testing`); `[assembly: NoScenarioCoverage("reason")]` waives the whole project and is not for a module's test project | A project-level waiver in a module's test project |
 | `DW065` | Warning | Every (command, named rule) pair of an application the test project covers (a scenario runs one of its commands or receives one of its subscribers' notices) has a scenario rejected with that rule; every subscriber branch (run a command, skip or defer with a reason) has a receive scenario that shows it (same notice, same command or same reason template) | Write the scenario: `.When(who, new Command(…)).Rejected(RuleClass.Rule)`; if the rule's example is on another command, `[assembly: ScenarioWaiver(typeof(Command), typeof(RuleClass), nameof(RuleClass.Rule), exampleOn: typeof(Other))]`; make an inaccessible rule field public. For a branch, a `ReceiveScenarios` scenario: `.When(new Notice(…)).Runs(new Command(…))`, `.Skips("reason template", ("name", value))` or `.Defers(…)` | Suppress it, or waive a pair whose example exists nowhere |
 | `DW066` | Error | Scenario declarations are consistent: the rejected rule is one of the command's, a waiver names an existing pair and an `exampleOn` command that has the rejected scenario, `NoScenarioCoverage` has a reason and no scenarios beside it, one runner (`ScenarioTests<TDb>`) per assembly, `Forbidden()` only with a `Checked` runner, the readable form (`When(who, request)` with a concretely typed request, directly followed by `Rejected(RuleClass.Field)`); a receive scenario's outcome is one of the notice's subscriber branches, in the readable form (`When(notice)` with a concretely typed notice, directly followed by `Runs(command)` with a concretely typed command, or `Skips`/`Defers` with a constant reason template). When the generator could not follow where a subscriber's reaction comes from (a method of another assembly that can build reactions, an abstract, virtual or interface member, a field or property, a constructor parameter, beyond its depth, an inherited `Receive`), the branch list may be incomplete and "not one of the branches" is reported as a warning naming what was not followed | Fix the declaration; for the warning, check the scenario against the subscriber: if it is right, build the reaction in `Receive` or a method of the same assembly (or suppress the warning there) | Suppress the error, or rewrite a correct scenario to match the known branches |
 | `DW067` | Warning | In an assembly with chapters every request handled there and every event declared there has a display name, so the book does not show code names (`EnrolMember`, `AppliedToCourse`): a request by `[Page]`, `[Label]`, `[Task]` or a single `[Action]`, an event by `[Label]` (translated in `texts.{language}.json` like any label). An assembly without chapters is not looked at | Add `[Label("…")]` with a name a non-developer reads, and its translations | Suppress it, or use the type name as the label |
@@ -103,8 +106,8 @@ Not analyzer rules, but codes the compiler or the IDE shows with the same link s
 | Code | Kind | What it means | What to do |
 |---|---|---|---|
 | `DWS001` | Suppressor | The "unused parameter" hint (`IDE0060`) is hidden on an event's `Apply`/`Create` parameter: the framework loads that record from the id in the event and protects its version | Nothing; keep the parameter even if the body does not use it |
-| `DWEXP001` | Experimental API | Remote messaging (`Deedwork.Messaging.Http` delivery, `Deedwork.Messaging.RabbitMq`, remote recipients and senders): the contract can still change | Opt in knowingly with `<NoWarn>$(NoWarn);DWEXP001</NoWarn>`; expect changes on upgrade |
-| `DWEXP002` | Experimental API | User flows (`[UserFlow]`, `UserFlowBuilder`): the contract can still change | Opt in knowingly with `<NoWarn>$(NoWarn);DWEXP002</NoWarn>`; expect changes on upgrade |
+| `DWEXP001` | Experimental API | Remote messaging (`Deedwork.Messaging.Http` delivery, `Deedwork.Messaging.RabbitMq`, remote recipients and senders): the contract can still change | Opt in with `<NoWarn>$(NoWarn);DWEXP001</NoWarn>`; expect changes on upgrade |
+| `DWEXP002` | Experimental API | User flows (`[UserFlow]`, `UserFlowBuilder`): the contract can still change | Opt in with `<NoWarn>$(NoWarn);DWEXP002</NoWarn>`; expect changes on upgrade |
 
 ## Startup errors
 

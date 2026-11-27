@@ -8,4 +8,4 @@ Remote messaging (`Deedwork.Messaging.Http` delivery, `Deedwork.Messaging.Rabbit
 
 ## What to do
 
-Opt in knowingly with `<NoWarn>$(NoWarn);DWEXP001</NoWarn>`; expect changes on upgrade
+Opt in with `<NoWarn>$(NoWarn);DWEXP001</NoWarn>`; expect changes on upgrade

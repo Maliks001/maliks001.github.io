@@ -172,6 +172,9 @@
   /* iris-opens' ring placed by transform, not left/top: the same picture, but moving it by left/top every scroll frame was
      a layout shift of 0.305 at 1440 (perf.mjs; 0.000 with this rule or without the moment) */
   .mo-io > .mo-io__stage > .mo-io__ring { left: 0; top: 0; transform: translate(calc(var(--mo-cx) - 50%), calc(var(--mo-cy) - 50%)); }
+  /* a link inside an answer's sentence: underlined like text links, the accent on hover (the kit's .link is a block with an arrow) */
+  .faq__item p a { text-decoration: underline; text-underline-offset: 3px; }
+  .faq__item p a:hover { color: var(--action); }
   #rules .ui-code { --u-bg: #ffffff; --u-ink: #0a0a0a; --u-muted: #5f5f5f; --u-soft: #8a8a8a; --u-fill: #f5f5f5; --u-fill-2: #ececec; --u-line: #e5e5e5; background: #ffffff; color: #0a0a0a; }
 </style>
 </head>
@@ -215,6 +218,7 @@
       </div>
       <div class="nav__item"><a class="nav__link" href="#rulepages">Analyzers</a></div>
       <div class="nav__item"><a class="nav__link" href="#packages">Packages</a></div>
+      <div class="nav__item"><a class="nav__link" href="/reference#ai-tools">AI tools</a></div>
       <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
     </nav>
     <div class="nav__actions">
@@ -306,7 +310,7 @@
     <div class="wrap">
       <div class="grid">
         <div class="span-5 stack-5">
-          <h2 id="rules-h">Named rules. Changes written as events.</h2>
+          <h2 id="rules-h">Named rules, changes written as events</h2>
           <p class="t-lead">A rule only reads and decides. A record changes only through an event: Create() makes it, Apply() changes it.</p>
           <p>Reject with a named rule and the screen, the API and the catalog know its code. The getting-started sample prints it:</p>
           <p class="mono-out"><code>$ dotnet run</code><br><code>Ok</code><br><code>Rejected: Book is already on loan (Available)</code></p>
@@ -370,7 +374,7 @@
               <h4>What it wants</h4>
               <p>A record's key is an id type</p>
               <h4>Right fix</h4>
-              <p><code>XId : IId&lt;XId, Guid&gt;</code> key (skill <code>deedwork-data</code>); parts of a record are <code>[Owned<wbr>]</code>/<code>[ComplexType<wbr>]</code>, keyless <code>[Keyless<wbr>]</code></p>
+              <p><code>XId : IId&lt;XId, Guid&gt;</code> key (see the id type in the Reference); parts of a record are <code>[Owned<wbr>]</code>/<code>[ComplexType<wbr>]</code>, keyless <code>[Keyless<wbr>]</code></p>
               <h4>Wrong fix</h4>
               <p><code>int</code>/<code>Guid</code>/<code>string</code> key with suppression</p>
             </div>
@@ -379,9 +383,9 @@
         </div>
       </div>
       <div class="grid" data-moment="counter-rolls">
-        <div class="span-4 stack-2"><p class="t-stat">61</p><p class="muted">analyzer rules, DW001 to DW061</p></div>
-        <div class="span-4 stack-2"><p class="t-stat">51</p><p class="muted">of them errors, which fail the build</p></div>
-        <div class="span-4 stack-2"><p class="t-stat">7</p><p class="muted">warnings, on by default</p></div>
+        <div class="span-4 stack-2"><p class="t-stat">69</p><p class="muted">analyzer rules, DW001 to DW069</p></div>
+        <div class="span-4 stack-2"><p class="t-stat">55</p><p class="muted">of them errors, which fail the build</p></div>
+        <div class="span-4 stack-2"><p class="t-stat">10</p><p class="muted">warnings, on by default; the other 4 are information or off by default</p></div>
       </div>
     </div>
   </section>
@@ -431,6 +435,7 @@
       <div class="section-head">
         <h2 id="tools-h">Works with the tools you already run</h2>
         <p>SQLite or PostgreSQL for the records, Redis for a shared cache, RabbitMQ between applications, OpenTelemetry for traces.</p>
+        <a class="link" href="/reference#ai-tools">Set up the Claude Code plugin</a>
       </div>
       <div class="frame dg-frame">
         <div class="dg" data-diagram='{"layout":"hub","motion":{"pulse":"none"},"alt":"Deedwork in the middle of SQLite, PostgreSQL, Redis, RabbitMQ, OpenTelemetry, htmx, Playwright and Claude Code.","center":{"label":"Deedwork"},"spokes":[{"label":"SQLite","icon":"sqlite"},{"label":"PostgreSQL","icon":"postgres"},{"label":"Redis","icon":"redis"},{"label":"RabbitMQ","icon":"rabbitmq"},{"label":"OpenTelemetry","icon":"opentelemetry"},{"label":"htmx","icon":"htmx"},{"label":"Playwright","icon":"playwright"},{"label":"Claude Code","icon":"claude-code"}]}'></div>
@@ -443,14 +448,13 @@
       <div class="grid grid--top">
         <div class="span-5 stack-4">
           <h2 id="faq-h">Questions</h2>
-          <p class="muted">What developers ask before they add the first package.</p>
         </div>
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>Does an application need the generated screens?</h3><p>No. The getting-started sample is a console app that calls the gate. Screens come with Deedwork.Core.Web, and a list may take a view of its own.</p></div>
           <div class="faq__item"><h3>Who styles the application's screens?</h3><p>The application. Screens use Tailwind and Basecoat classes; your build runs the Tailwind CLI 4.x, and the package ships the list of classes it uses.</p></div>
           <div class="faq__item"><h3>Can the framework's analyzers be turned off?</h3><p>A single rule, yes: set its severity in .editorconfig (for example <code>dotnet_diagnostic.<wbr>DW005.<wbr>severity = none</code>), as with any Roslyn analyzer. All of them, only in a project that holds no handlers, requests or database contexts, such as an Aspire AppHost: <code>&lt;DeedworkAnalyzers&gt;<wbr>false<wbr>&lt;/DeedworkAnalyzers&gt;</code> also turns off the source generators the framework needs, so a hosted app with handlers in such a project does not start.</p></div>
           <div class="faq__item"><h3>Are the framework's packages signed?</h3><p>The packages are not author-signed; nuget.org adds its own repository signature to every package it hosts. The assemblies have no strong name, which modern .NET does not require.</p></div>
-          <div class="faq__item"><h3>Is there help for AI coding tools?</h3><p>A Claude Code plugin carries the skill documents. Each developer installs it once with claude plugin install deedwork@deedwork.</p></div>
+          <div class="faq__item"><h3>Is there help for AI coding tools?</h3><p>Yes: a Claude Code plugin carries the skill documents. In a project, each developer runs two commands once per clone: <code>claude plugin marketplace add <wbr>deedwork/<wbr>deedwork.github.io</code> registers the marketplace, then <code>claude plugin install <wbr>deedwork@deedwork <wbr>--scope project</code> installs the plugin. Team setup, pinning a release and other tools such as Cursor or Codex: see <a href="/reference#ai-tools">AI tools</a> in the reference.</p></div>
                   </div>
       </div>
     </div>

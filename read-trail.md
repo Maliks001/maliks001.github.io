@@ -24,7 +24,7 @@ builder.Services.AddDeedworkAudit();
 
   | | Extra allocation |
   |---|---|
-  | Pooled | About 10 KB (10.4 KB in a Debug build, 10.0 KB in Release; the `ReadTrailAllocationTests` budget) |
+  | Pooled | About 10 KB (10.4 KB in a Debug build, 10.0 KB in Release; pinned by a test) |
   | Not pooled (`AddDbContextFactory`) | Several times more (the context is rebuilt for every row) |
 
   The extra time per query is well under a millisecond.
@@ -66,7 +66,7 @@ builder.Services.AddDeedworkAudit(o => o.Retention = TimeSpan.FromDays(365 * 2))
 - **Where:** at the single gate, after authorization. Screen, API and in-process execution are the same. A result returned from the cache also leaves a trail.
 - **The write starts together with the read, and both are awaited.** The result is returned only if both succeed.
 - **Only a read that passed authorization is traced.** An unauthorized attempt leaves no row (denied attempts belong to authorization logging, not to this trail).
-- **An unmarked query pays no cost:** with the package set up, one set lookup, no extra allocation (test: `ReadTrailAllocationTests`); an application
+- **An unmarked query pays no cost:** with the package set up, one set lookup, no extra allocation (tested); an application
   that does not set up the package pays only one empty-field check per query.
 - **The write is a single `INSERT`:** no transaction is opened, changes are not tracked; it is independent of the read's connection.
 

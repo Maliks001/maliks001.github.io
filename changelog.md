@@ -3,6 +3,36 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
+- **After 0.99 (unreleased; the packages are unchanged, the public site and the Claude Code plugin):**
+  - **Fixed (setup):** the plugin's setup is given everywhere as two commands: first `claude plugin marketplace add deedwork/deedwork.github.io`,
+    then `claude plugin install deedwork@deedwork` (the home page's questions gave only the second one, which fails on its own). The home page's
+    menu has "AI tools", Getting started has a short Claude Code step, and the overview links to it.
+  - **New (versions):** the plugin's version is `0.99.0+skills.1`: corrected skills for the same framework version add `+skills.N` (Claude Code
+    replaces an installed copy only when the version changes). Pinning the skills of one framework release (`…#v0.99.0`), updating by hand
+    (`claude plugin update deedwork@deedwork`) and team setup (`--scope project`) are documented.
+  - **Fixed (other tools):** for tools such as Cursor and Codex, the full address of `AGENTS.md` and how to copy the folder into a project are
+    documented; the public repository has a root README.
+  - **Fixed (skills):** the skills link straight to the site's English pages and no longer refer to places a reader of the public repository
+    cannot see. The site's pages say "Reference" instead of "README".
+  - **Fixed (site facts):** the home page's rule counts match the analyzers (69 rules, DW001 to DW069: 55 errors, 10 warnings, the other 4
+    information or off by default), and the Reference's list of errors names DW054. The Overview says what is signed and what is not, in the
+    words of the home page's questions (no strong names; nuget.org adds its repository signature). The screen standard's section 4 is in order.
+  - **Fixed (site texts):** Reference, Getting started and Messaging have headings for their long paragraphs, and the names of sections that
+    other pages quoted are links. The pages describe what the sample application does instead of pointing at its source files, tests or
+    projects, and no longer carry internal review codes, decision dates or the history of earlier versions. Repeated text (the introduction,
+    the caching warning about several replicas) stands in one place, with links from the others.
+  - **Fixed (rule pages):** DW001 links to the id type in the Reference instead of naming a skill; DW012's right fix reads as one sentence.
+  - **Fixed (skills' front matter):** the skills' descriptions carry no angle brackets (type parameters such as `ICacheVary<TKey>` and
+    `TestApp<TDb>` showed as `&lt;`/`&gt;` in Claude Code's skill list, and Agent Skills validators rejected them as XML tags); each
+    description opens with a short "Use when …" summary, followed by the detailed list of triggers. Every skill's front matter has `metadata`
+    (`author`, `tags`). The caching and screens skills put their setup lines under "Prerequisites"; the screens skill's two examples are under
+    "Examples".
+  - **Fixed (site texts, second step):** the pages no longer name the framework's own test classes; they still say what a test covers
+    ("tested", "pinned by a test"). The screen standard, Caching, the book, Telemetry, Common mistakes, External data sources, Database
+    providers and the Reference have headings for their long paragraphs (existing links keep working). More sentences say who acts ("you" for what the
+    developer does, the framework or the build for what happens by itself), and the screen standard's decision table says why each earlier
+    choice changed.
+
 - **v0.99 — the framework is named Deedwork (released):**
   - **Changed (screen behaviour, UI rule book):** `[Action(Confirm = "…")]` and the forms' `Confirm` parameter (`AppForm`, `CommandForm`,
     `DialogForm`, `FormSlot`, `CommandButton`) keep their name but their meaning changed: the text is no longer asked with the browser's

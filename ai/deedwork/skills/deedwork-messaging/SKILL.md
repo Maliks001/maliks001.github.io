@@ -1,7 +1,10 @@
 ---
 name: "deedwork-messaging"
-description: "Use when something that happens in one Deedwork module must reach another module, another app or an external system (or arrives from one): [Published] events, notices (INotice, [MessageType]), subscribers ([Subscriber], IReceive<T>, Reaction), host wiring (AddDeedworkMessaging, AddDeedworkOutbox, AddDeedworkInbox, AddDeedworkLocalRecipient with Map), webhooks and remote transports. Modules never reference each other; only the host knows both sides."
+description: "Use when an event in one Deedwork module must reach another module, another app or an external system, or a message arrives from one. Covers [Published] events, notices (INotice, [MessageType]), subscribers ([Subscriber], IReceive of the notice type, Reaction), host wiring (AddDeedworkMessaging, AddDeedworkOutbox, AddDeedworkInbox, AddDeedworkLocalRecipient with Map), webhooks and remote transports. Modules never reference each other; only the host knows both sides."
 when_to_use: "Cross-module notification, integration with a payment provider / lab / webhook, a command that must run after another module's event, or a subscriber that skips, defers or runs a command."
+metadata:
+  author: "Deedwork"
+  tags: "messaging, outbox, inbox, webhooks, deedwork"
 ---
 
 # Deedwork messaging: between modules and systems

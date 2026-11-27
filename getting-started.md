@@ -1,9 +1,7 @@
 # Getting started
 
-Deedwork is an event-based application framework for .NET 10, inspired by the DCB (dynamic consistency boundary) pattern: every change is made
-by a command, passes through a rule, and is stored as an event; records are updated from events. Commands and queries run through a single gate
-(`IApp`); screens and the API call that gate, and messaging and the cache plug in behind it, so every interface behaves the same. This page builds the smallest
-working application and tells you what to read where. The README is the detailed reference.
+Deedwork is an event-based application framework for .NET 10; the [Overview](/overview) explains the model. Below: the smallest working
+application, then a table of where to read next. The [Reference](/reference) has the details.
 
 ## 1. The project (from the packages)
 
@@ -28,11 +26,13 @@ directly or through another package or project; you add nothing to the project f
 </Project>
 ```
 
-Deedwork packages depend on each other with the exact version: use all of them at the same version. If the analyzer is turned off in a project
-(`<DeedworkAnalyzers>false</DeedworkAnalyzers>`, README paragraph "**No line is written to the project**"), the generators do not run either, and the first build fails like this:
+Deedwork packages depend on each other with the exact version: use all of them at the same version. If you turn the analyzers off in a project
+(`<DeedworkAnalyzers>false</DeedworkAnalyzers>`; see [Reference: analyzers and generators](/reference#analyzers-and-generators)), the generators stop too, and the first build fails like this:
 `CS0535: 'BookId' does not implement interface member 'IId<BookId, Guid>.From(Guid)'`.
 
-**Styles for screens** (`Deedwork.Core.Web`; screens are written with Tailwind + Basecoat classes, styling is the application's job). The package carries the framework's
+### Styles for screens
+
+Screens use Tailwind and Basecoat classes; the application styles them. The `Deedwork.Core.Web` package carries the framework's
 style layer (`deedwork.css`: it imports Basecoat and adds the screens' visual standard on top; [screen standard](/ui-standard#94-visual-standard)),
 Basecoat and the list of classes its components use; before the build they are copied into the project's `obj/deedwork/styles/` folder
 (the `DeedworkStyles` target). The application's Tailwind entry file (`Styles/app.css`) points at this fixed path:
@@ -59,7 +59,17 @@ The framework does not package Tailwind: the application runs its own compiler, 
 </Target>
 ```
 
-`wwwroot/app.css` is regenerated on every build; if the file is missing, a warning is written at startup in development (log 1006) and the screens appear unstyled.
+`wwwroot/app.css` is regenerated on every build; if the file is missing, the app logs warning 1006 at startup in development and the screens appear unstyled.
+
+### Using Claude Code?
+
+The `deedwork` plugin teaches Claude Code to write Deedwork code (skills for slices, screens, messaging, data, tests and the build
+diagnostics). Run both commands once per clone of your project: the first registers the plugin's marketplace, the second installs the plugin.
+
+```bash
+claude plugin marketplace add deedwork/deedwork.github.io
+claude plugin install deedwork@deedwork --scope project
+```
 
 ## 2. First module: id, record, context, two commands
 
@@ -204,27 +214,25 @@ Ok
 Rejected: Book is already on loan (Available)
 ```
 
-These two files are also kept as a small separate sample project in the framework's repository; it is built and run in a test (`GettingStartedTests`: if the document and the code drift apart, the test fails).
-
 ## 4. Next: what, where
 
 | Need | Read |
 |---|---|
-| All parts of a slice (rule, static check, list query, the parts of a record) | README "Anatomy of a slice", "Running a command", "Running a query" |
-| Screens (server-side, htmx) | the UI standard page (the screen standard); full example: the Host web project in the sample application. Styles: section 1 of this page, "Styles for screens" (Tailwind + Basecoat; if the style file is missing, a warning at startup in development, 1006) |
-| The edit form opens with the record's current values (`[Prefill]`; action form, task, flow) | the UI standard page, section 5, "**The edit form opens with current values**" |
-| Run a task at a later time ("mark as unanswered if still waiting after 10 minutes", a missed appointment): `Decision.Emit(…).FollowUp(work, at: time)` | the Messaging page, "Follow-up work" (timed follow-up work) |
-| Talk to an external system (HL7, SOAP, a provider's webhook): incoming `IExternalInbox` / `MapDeedworkWebhook`, outgoing `IExternalTransport` / `AddDeedworkWebhookRecipient`; a screen that waits for the answer `[Page(RefreshWhile = …)]` | the Messaging page, "Receiving notices (announce)", "Sending: recipients and transport", "External operations that need an immediate answer (the screen waits)" |
-| API | README "API (optional: Deedwork.Api)" |
-| Authorization | README paragraph "**User and authorization**" (`IAccessPolicy`, `IAccessPolicyNames`) |
-| SQLite or PostgreSQL | the Database providers page |
-| Messaging between modules | the Messaging page |
-| Cache | the Caching page |
-| Read trail (who ran which query) | the Read trail page |
-| External data sources | the External data sources page |
-| Telemetry, log, health | the Telemetry page, README paragraph "**Health check (optional)**" |
-| Testing | `Deedwork.Core.Testing` (`TestApp.Start`, temporary SQLite or PostgreSQL), for messaging `Deedwork.Messaging.Testing`; example: the Enrolment sample's tests |
+| All parts of a slice (rule, static check, list query, the parts of a record) | Reference: [Anatomy of a slice](/reference#anatomy-of-a-slice), [Running a command](/reference#running-a-command), [Running a query](/reference#running-a-query) |
+| Screens (server-side, htmx) | [Screens](/ui-standard) (the screen standard). Styles: [Styles for screens](#styles-for-screens) above (Tailwind + Basecoat; if the style file is missing, warning 1006 at startup in development) |
+| The edit form opens with the record's current values (`[Prefill]`; action form, task, flow) | [Screens](/ui-standard), section 5, "The edit form opens with current values" |
+| Run a task at a later time ("mark as unanswered if still waiting after 10 minutes", a missed appointment): `Decision.Emit(…).FollowUp(work, at: time)` | [Messaging: follow-up work](/messaging#follow-up-work) (timed follow-up work) |
+| Talk to an external system (HL7, SOAP, a provider's webhook): incoming `IExternalInbox` / `MapDeedworkWebhook`, outgoing `IExternalTransport` / `AddDeedworkWebhookRecipient`; a screen that waits for the answer `[Page(RefreshWhile = …)]` | Messaging: [Receiving notices](/messaging#receiving-notices-announce), [Sending: recipients and transport](/messaging#sending-recipients-and-transport), [External operations that need an immediate answer](/messaging#external-operations-that-need-an-immediate-answer-the-screen-waits) |
+| API | [Reference: API](/reference#api-optional-deedworkapi) |
+| Authorization | [Reference: user and authorization](/reference#user-and-authorization) (`IAccessPolicy`, `IAccessPolicyNames`) |
+| SQLite or PostgreSQL | [Database providers](/providers) |
+| Messaging between modules | [Messaging](/messaging) |
+| Cache | [Caching](/caching) |
+| Read trail (who ran which query) | [Read trail](/read-trail) |
+| External data sources | [External data sources](/external-sources) |
+| Telemetry, log, health | [Telemetry](/telemetry), [Reference: health check](/reference#health-check-optional) |
+| Testing | `Deedwork.Core.Testing` (`TestApp.Start`, temporary SQLite or PostgreSQL), for messaging `Deedwork.Messaging.Testing` |
 | The application's book (chapters, scenarios, static copy) | [The application's book](/book) |
-| What changed, what it broke | `CHANGELOG.md` |
-| Full sample application | the sample application (Enrolment, Auth, Host: screen, API, messaging, authorization; Showcase: user flows) |
-| Writing with an AI coding tool (Claude Code plugin `deedwork`, for other tools `ai/deedwork/AGENTS.md`) | README "AI tools" |
+| What changed, what it broke | [Changelog](/changelog) |
+| A full sample application, read as a book | [The sample application's book](/sample-book/en/) (course enrolment: screens, processes, authorization, verified examples) |
+| Writing with an AI coding tool (Claude Code plugin `deedwork`, for other tools `ai/deedwork/AGENTS.md`) | [Reference: AI tools](/reference#ai-tools) (team setup, versions, other tools) |

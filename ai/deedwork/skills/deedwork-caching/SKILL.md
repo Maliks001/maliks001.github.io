@@ -1,13 +1,23 @@
 ---
 name: "deedwork-caching"
-description: "Use when caching the result of a Deedwork query (Deedwork.Caching): [Cached], Ttl, DependsOn, VaryBy resolvers (ICacheVary<TKey>, KeySet<T>), personalizers (IPersonalizer), AddDeedworkCaching in memory or shared store (UseRedis), and the hard rule that a rule's input never comes from the cache (DW014). Also DW013-DW018 and DW060 fixes."
+description: "Use when caching a Deedwork query's result (Deedwork.Caching), shared or varied by organization, user group or user. Covers [Cached], Ttl, DependsOn, VaryBy resolvers (ICacheVary, KeySet), personalizers (IPersonalizer), AddDeedworkCaching in memory or a shared store (UseRedis), and the hard rule that a rule's input never comes from the cache (DW014). Also DW013-DW018 and DW060 fixes."
 when_to_use: "A slow or frequently read query, a list that differs per organization or user group, per-user prices on a shared list, or a caching analyzer error."
+metadata:
+  author: "Deedwork"
+  tags: "caching, queries, redis, dotnet, deedwork"
 ---
 
 # Deedwork caching: cache the result, never the rule
 
 Optional package `Deedwork.Caching`. A query marked `[Cached]` is served from the cache behind the single gate (after authorization); entries are
 invalidated when a command that changes what the query read is committed. Dependencies are inferred at build time from the handler body.
+
+## Prerequisites
+
+- Package `Deedwork.Caching` in the module that marks queries; its analyzers come with it.
+- Host: `builder.Services.AddDeedworkCaching()` with the modules (single instance: process memory; outside development declare it:
+  `o.SingleInstance = true` or `Deedwork:Caching:SingleInstance=true`). Several instances: `AddDeedworkCaching(o => o.UseRedis(connection, prefix))`
+  with `Deedwork.Caching.Redis`. Feature code is the same in both modes. Apps that never call it pay nothing.
 
 ## Mark the query
 
@@ -44,9 +54,6 @@ change clears it. Anything else is type-level (any change of the read types).
   in its constructor, never `ICurrentUser`.
 - **Same rows, per-person values** (price, "is favourite"): a personalizer, `[Cached(Personalize = typeof(PriceList))]` with
   `IPersonalizer<TRow, TInput, TKey, TSelf>`; `Input(TKey key, ct)` sees only the key, `static Apply(row, input)` returns a full row.
-- **Host:** `builder.Services.AddDeedworkCaching()` with the modules (single instance: process memory; outside development declare it:
-  `o.SingleInstance = true` or `Deedwork:Caching:SingleInstance=true`). Several instances: `AddDeedworkCaching(o => o.UseRedis(connection, prefix))`
-  with `Deedwork.Caching.Redis`. Feature code is the same in both modes. Apps that never call it pay nothing.
 
 ## Don't
 

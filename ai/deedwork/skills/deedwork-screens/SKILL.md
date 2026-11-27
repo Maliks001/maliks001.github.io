@@ -1,7 +1,10 @@
 ---
 name: "deedwork-screens"
-description: "Use when a Deedwork command or query needs a screen: entity pages, main lists, tabs, action buttons, create buttons, forms, pickers, multi-step tasks, edit forms filled with current values, views, menu lists or user flows. Screens are generated from the request records by naming rules and attributes ([Page], [Action], [Creates], [Task], [Pick], [Prefill], [Label], [Hidden]); hiding a button is never authorization."
+description: "Use when a Deedwork command or query needs a screen; screens are generated from the request records, not written by hand. Covers entity pages, main lists, tabs, action buttons, create buttons, forms, pickers, multi-step tasks, edit forms filled with current values, views, menu lists and user flows, built by naming rules and attributes ([Page], [Action], [Creates], [Task], [Pick], [Prefill], [Label], [Hidden]). Hiding a button is never authorization."
 when_to_use: "Adding or changing screen attributes, a When condition, a custom .razor screen, or the host's AddDeedworkScreens / MapDeedworkScreens setup."
+metadata:
+  author: "Deedwork"
+  tags: "screens, razor, htmx, forms, deedwork"
 ---
 
 # Deedwork screens: generated from commands and queries
@@ -9,6 +12,12 @@ when_to_use: "Adding or changing screen attributes, a When condition, a custom .
 You do not write pages. The screen model is built at startup from the request records (htmx + server-side Razor), and every button, form,
 picker and tab runs a command or query through the same gate as the API. A screen-specific `.razor` file replaces one generated part only
 when the default is not enough.
+
+## Prerequisites
+
+- Package `Deedwork.Core.Web` in the host.
+- Host: `builder.Services.AddDeedworkScreens(featuresAssembly)` (a stylesheet is required: `DeedworkScreenOptions.Stylesheet`), then
+  `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `app.MapDeedworkScreens()`. Another module adds its screens with its own `AddDeedworkScreens(assembly)`.
 
 ## Naming rules (no attribute needed)
 
@@ -39,7 +48,7 @@ when the default is not enough.
 `When` syntax: `Field op Value` joined by `&&`; ops `== != < <= > >=`; value is an enum member, a number, `true` or `false`; fields come
 from the page's detail record. Checked at build time (`DW026`, `DW029`).
 
-## Example
+## Examples
 
 The entity page (detail with a hidden version, cached query):
 
@@ -102,8 +111,6 @@ public sealed class RenameBookHandler(CommandPipeline<LibraryDbContext> pipeline
   what the picker searches and shows.
 - **Give every visible field a `[Label]`**; missing labels and commands with no place on screen are warnings at startup and errors in the
   screen-model test (`ScreenModel.Build(types).Warnings` must be empty).
-- **Host setup:** `builder.Services.AddDeedworkScreens(featuresAssembly)` (a stylesheet is required: `DeedworkScreenOptions.Stylesheet`), then
-  `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `app.MapDeedworkScreens()`. Another module adds its screens with its own `AddDeedworkScreens(assembly)`.
 - **Custom screen:** a `.razor` component named by convention replaces one slot (`{Entity}Page`, `{Command}Form`, `{List}View`, or app-wide
   `AppEntityPage`, `AppShell` …), same parameters as the generic one. See ui-standard section 9. A custom `AppShell` gets the phone layout only
   if it wraps its menu in `ResponsiveMenu` (once per page) and shows the content in `MainArea` (ui-standard 9.4).

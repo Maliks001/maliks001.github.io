@@ -1,7 +1,9 @@
 # Deedwork skills (for AI coding tools)
 
-Instructions for writing code on the Deedwork framework (.NET 10). Claude Code loads them as the `deedwork` plugin; other tools: link this file from
-your project's `AGENTS.md` and open the skill that matches the task before writing code.
+Instructions for writing code on the Deedwork framework (.NET 10). Claude Code loads them as the `deedwork` plugin
+([setup](https://deedwork.github.io/reference#ai-tools)). Other tools: link this file from your project's `AGENTS.md`, either the online copy
+(https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/AGENTS.md) or a copy of this folder inside your project, and open the
+skill that matches the task before writing code. The skill links below are relative, so they work in both.
 
 | When | Read |
 |---|---|

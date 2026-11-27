@@ -1,7 +1,10 @@
 ---
 name: "deedwork-data"
-description: "Use when defining or changing what a Deedwork module stores: id types (IId<TSelf, TValue>), entities (id key, long Version), the module's VersionedDbContext (EventLogRow, UseDeedworkConventions, UseDeedworkModel), parts of a record (owned/complex types), indexes, seed data (OutsideEvents), migrations per provider, and the rule that the database generates no value."
+description: "Use when defining or changing what a Deedwork module stores: id types, records, the database context, seed data or migrations. Covers id types (IId with the type itself and its value type), entities (id key, long Version), the module's VersionedDbContext (EventLogRow, UseDeedworkConventions, UseDeedworkModel), parts of a record (owned/complex types), indexes, seed data (OutsideEvents), migrations per provider, and the rule that the database generates no value."
 when_to_use: "New entity or id type, a key or column change, a migration, a unique field, seed data, SQLite vs PostgreSQL setup, or an error from UseDeedworkModel / EnsureReady."
+metadata:
+  author: "Deedwork"
+  tags: "entity framework core, ids, migrations, dotnet, deedwork"
 ---
 
 # Deedwork data: ids, records, context, migrations
@@ -98,8 +101,9 @@ public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options)
 
 ## Read more
 
-- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): "Records are keyed by id", "Every record carries a version",
-  "Id type in one line", "The parts of a record", "Index rule", "Writing only from events" paragraphs; migrations are under the README's intro
-  ("Schema migrations").
+- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): [Records are keyed by id](https://deedwork.github.io/reference#records-are-keyed-by-id-the-framework-enforces-this),
+  [Every record carries a version](https://deedwork.github.io/reference#every-record-carries-a-version-the-framework-enforces-this), [The id type in one line](https://deedwork.github.io/reference#the-id-type-in-one-line-short-form),
+  [The parts of a record](https://deedwork.github.io/reference#the-parts-of-a-record-ddd-aggregate-an-invoice-and-its-lines), [Index rule](https://deedwork.github.io/reference#index-rule),
+  [Writing only from events](https://deedwork.github.io/reference#writing-only-from-events); for migrations, [Schema migrations](https://deedwork.github.io/reference#schema-migrations).
 - [4.3 Ids](https://deedwork.github.io/ui-standard#43-ids) (generation, single text format, "database generates nothing").
 - [Database providers: SQLite and PostgreSQL](https://deedwork.github.io/providers) (SQLite vs PostgreSQL).

@@ -1,7 +1,10 @@
 ---
 name: "deedwork-model"
-description: "Use when you need to know what a Deedwork project contains before changing it: its commands, queries, events, records they create/change/read, named rules, modules, messaging, cache and screen placement. Read the project model (catalog) from the build file deedwork-model.json or from the running app's /_deedwork/catalog.json instead of grepping the whole codebase."
+description: "Use when you need to know what a Deedwork project contains before changing it, without grepping the whole codebase. The project model (catalog) lists its commands, queries, events, records they create/change/read, named rules, modules, messaging, cache and screen placement. Read it from the build file deedwork-model.json or from the running app's /_deedwork/catalog.json."
 when_to_use: "Questions like 'which commands change X', 'who reads this table', 'what does this command emit or reject with', 'which module owns this event', or before adding a feature next to existing ones."
+metadata:
+  author: "Deedwork"
+  tags: "project model, catalog, code navigation, dotnet, deedwork"
 ---
 
 # Deedwork project model: read the catalog
@@ -56,5 +59,5 @@ Top-level JSON (camelCase): `commands`, `queries`, `events`, `modules`, `userFlo
 ## Read more
 
 - [The application's book](https://deedwork.github.io/book) (the book that `/_deedwork/book` draws from these lists, and the scenarios behind its examples)
-- [README](https://deedwork.github.io/reference) (paragraph "Developer tools and the catalog" near the top: catalog content,
+- [Reference: developer tools and the catalog](https://deedwork.github.io/reference#developer-tools-and-the-catalog) (catalog content,
   contributors, architecture and chain pages)

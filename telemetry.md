@@ -10,16 +10,19 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(m => m.AddDeedwork().AddAspNetCoreInstrumentation());
 ```
 
-**Default: everything is on.** `AddDeedwork()` subscribes to the sources and meters of every registered Deedwork package. Each package adds its own telemetry definition
+## Default: everything is on
+
+`AddDeedwork()` subscribes to the sources and meters of every registered Deedwork package. Each package adds its own telemetry definition
 (`DeedworkTelemetryDefinition`: source, meter, and measurement names) in its own registration (`AddDeedworkCore`, `AddDeedworkCaching` …); the connection package knows no name,
 it reads the definitions when the provider is built (OpenTelemetry's deferred builder: `AddDeedwork` can also be written before the registrations). If it
 finds no definition, building the provider fails with an error (a provider built outside the application's services, e.g. `Sdk.CreateMeterProviderBuilder()`, or an application without `AddDeedworkCore`),
 instead of silently subscribing to nothing. A new measurement or add-on
-does not change the connection. Two tests guarantee this: every framework package that creates a meter or a source registers its definition (`RepositoryTests.TelemetryDefinitionsRegistered`,
-from the source code, all packages); with the core, caching, and messaging on, every meter, measurement, and source created at runtime is in a definition
-(`OpenTelemetryTests.EveryInstrumentDefined`).
+does not change the connection. Two tests guarantee this: every framework package that creates a meter or a source registers its definition (checked
+from the source code, all packages); with the core, caching, and messaging on, every meter, measurement, and source created at runtime is in a definition.
 
-**Turning off is typed:** a single measurement or a whole package.
+## Turning off
+
+Turn off a single measurement or a whole package with a typed handle:
 
 ```csharp
 .WithMetrics(m => m.AddDeedwork(o =>
@@ -33,21 +36,27 @@ Handles: package `DeedworkTelemetry.All`, `DeedworkCachingTelemetry.All`, `Deedw
 `DeedworkCachingTelemetry.Metrics.Lookup` / `Eviction` / `EntryCount` / `StoreError`. The messaging and batch packages have the same kind of handle (see their sections). **A turned-off measurement has no cost:** nobody listens
 (`Instrument.Enabled` is false), the framework's measurement path returns after a single field read, no tag is built; the function of an observed gauge is not called. In a benchmark
 (Release, a command that does no work, run through the single gate, the one entry point every command and query passes through), the time without a provider, with the measurement off, and with the package off is the same
-within noise; with the measurement on it is clearly higher. A test pins the allocation (`OpenTelemetryTests.OffCostsNothing`): without a provider, with the measurement off, and with the package off,
-all three equal the single gate's constant (`HotPathAllocationTests.GatewayBytes`: Release 752, Debug 1272); the on case is only printed. There is no turning off for traces, per package or per record: the core, messaging, and batch write to one source
+within noise; with the measurement on it is clearly higher. A test pins the allocation: without a provider, with the measurement off, and with the package off,
+all three equal the single gate's constant (Release 752, Debug 1272); the on case is only printed. There is no turning off for traces, per package or per record: the core, messaging, and batch write to one source
 (`Deedwork.Core`) and the external-sources package has its own (see its section); the only way to turn traces off is not writing `t.AddDeedwork()`.
 
-**Do not subscribe by name (DW041, warning):** in host code, an `AddMeter` / `AddSource` with a literal text starting with "Deedwork." (written out, `const`,
+## Do not subscribe by name (DW041, warning)
+
+In host code, an `AddMeter` / `AddSource` with a literal text starting with "Deedwork." (written out, `const`,
 `"Deedwork.*"`) gives an analyzer warning and suggests `AddDeedwork()`: a subscription by name misses a package's new meter, and turning off would also have to be written by name.
 
-The sample application's full wiring is in its host's telemetry file (service name `host-web`). To see it with Aspire: README → "Running with Aspire".
+In the sample application, the host connects traces, metrics and logs this way, adds ASP.NET Core's and the runtime's own instrumentation, and names the service `host-web`.
 
-**If there is no exporter, do not set up the provider.** An installed trace provider listens to the source even if it has nowhere to send: every command builds a full trace record
+## If there is no exporter, do not set up the provider
+
+An installed trace provider listens to the source even if it has nowhere to send: every command builds a full trace record
 (display name, tags) and throws it away, and the framework's "no listener, no work" path does not run (tried, OpenTelemetry 1.20). The sample sets up the whole `AddOpenTelemetry()`
 block (including the log provider) only when an endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`) is given or the Telemetry:Enabled setting is on (for example, a test that adds its own exporter).
 
-**Names are an external API.** Changing a name breaks the dashboards and alarms of those who use it; the release note says "breaking".
-The single source of the core's names is the `DeedworkTelemetry` class; tests (`TelemetryTests.NamesPinned`) pin the values. The packages' names are in their own
+## Names are an external API
+
+Changing a name breaks the dashboards and alarms of those who use it; the release note says "breaking".
+The single source of the core's names is the `DeedworkTelemetry` class; tests pin the values. The packages' names are in their own
 classes (caching: `DeedworkCachingTelemetry`); the 7xxx numbers of messaging are in the attributes of its log methods (below).
 
 ## Traces
@@ -62,7 +71,9 @@ is fixed; the display name also carries the type (`deedwork.command DefineCourse
 | `deedwork.query` | When a detail query or a list page is requested (the list is lazy: it is not opened until a page is requested) | `deedwork.query.type`, `deedwork.outcome`, for a detail `deedwork.query.found`, for a list `deedwork.page.kind` (`numbered` / `cursor`) and `deedwork.page.size` | Only on an unexpected exception (as with the command) |
 | `deedwork.message.process` (`Consumer`; `Deedwork.Messaging`) | When the inbox takes a message (lease, the subscriber's reaction, its command, writing the result; follow-up work steps too), the display name with the message's type (`deedwork.message.process com.example.billing.FeePaid.v1`). It is a **link** to the sender's trace, not a parent record: see below | `messaging.system` (`deedwork`), `messaging.operation.type` and `messaging.operation.name` (`process`), `messaging.destination.name` (the message's type; for follow-up work, the command's registered name), `messaging.consumer.group.name` (subscriber), `messaging.message.id` | If processing ended with an exception (the reaction or the command threw, even a timeout that reaches the inbox as an exception; the result could not be written; an infrastructure error): status `Error`, `error.type` = the full type name. The exception event and message are not written (the stack trace is in the log, 7001). Rejection, skip, and defer are not errors |
 
-**Message-to-message trace (a link, not nested):** when the sending command writes the publication, it puts the current trace
+### Message-to-message trace (a link, not nested)
+
+When the sending command writes the publication, it puts the current trace
 context (`traceparent`) in the row; delivery carries it to the recipient's inbox row (local recipient and follow-up work included). While the recipient
 processes the message, it opens the `deedwork.message.process` record and adds the sender's context to it as a **link** (the OpenTelemetry messaging recommendation):
 the sender's trace and the recipient's trace stay separate, and on the dashboard (Aspire) you move from one to the other through the link; the subscriber's command (`deedwork.command`) goes
@@ -78,16 +89,22 @@ After the authorization stage, which every authorized command has, a command tha
 (`decide` result `rejected`); on a conflict at save time, `persist` result `conflict`; if the screen saw an old version
 (seen version, `SeenVersions`), the rule never runs and the `decide` result is `conflict`. Rejection, invalid, and conflict are not errors.
 
-**Authorization:** the single gate first asks the authorization policy (`IAccessPolicy`) for every command and query, with the request name. A rejected command becomes `forbidden`
+### Authorization
+
+The single gate first asks the authorization policy (`IAccessPolicy`) for every command and query, with the request name. A rejected command becomes `forbidden`
 (it has only the `authorize` stage; static checks and rules do not run). Record-level authorization (like a branch rule) is the `authorize_records` stage after the effects are
 applied; if it rejects, the command is still `forbidden`, and nothing is written. Loading the user's authorizations (`IAccessPolicy.Load`) is not a separate stage: outside the web, once per single gate call, it is included in the duration of the `authorize` stage for a command and of the query record for a query; on screens it is done once per HTTP request, during the screen's name lookups, before any Deedwork record is opened, and is visible only in the duration of the HTTP request. With the default policy (open to everyone) nothing is loaded and the record-level stage is not opened (the request-level stage is still opened and passes at once); the result of a rejected query record is `forbidden` (a query has no separate stage). Being unauthorized is not an error: the trace record is not marked as failed, `error.type` is not written. The user's id is not written to telemetry or the log.
 
-**Cancellation:** a request cut short by the caller's cancellation signal (e.g. the user left the page) becomes `cancelled`: it is not an error; the trace record
-is not marked as failed, `error.type` is not written, the metric has `deedwork.outcome=cancelled`, and the log is at Debug level. An `OperationCanceledException` that arrives while the signal
-was not canceled (e.g. the timeout of `HttpClient` or of the command's own code) is `unavailable`: the expected answer did not come, not an error
-(it used to be `error`). It is 503 on screens and in the API, an `Unavailable` edge in a flow, and transient in messaging: the same on every interface.
+### Cancellation
 
-**Screens** (`Deedwork.Core.Web`): added to ASP.NET's HTTP trace record (`IHttpActivityFeature`, not `Activity.Current`); even if the application opens
+A request cut short by the caller's cancellation signal (e.g. the user left the page) becomes `cancelled`: it is not an error; the trace record
+is not marked as failed, `error.type` is not written, the metric has `deedwork.outcome=cancelled`, and the log is at Debug level. An `OperationCanceledException` that arrives while the signal
+was not canceled (e.g. the timeout of `HttpClient` or of the command's own code) is `unavailable`: the expected answer did not come, not an error.
+It is 503 on screens and in the API, an `Unavailable` edge in a flow, and transient in messaging: the same on every interface.
+
+### Screens (`Deedwork.Core.Web`)
+
+The screens add these tags to ASP.NET's HTTP trace record (`IHttpActivityFeature`, not `Activity.Current`); even if the application opens
 its own record in between, the tags stay on the HTTP record. The framework's records go under it.
 
 | Tag | Values |
@@ -149,18 +166,18 @@ the periodic scan in messaging, the lifetime in the cache's shared store; the sh
 
 Number ranges are by topic: 1xxx startup (the developer tools' are 11xx), 2xxx command, 3xxx event log, 4xxx query; the packages' are separate:
 5xxx caching, 6xxx read trail, 7xxx messaging, 8xxx external sources, 91xx batches (below). The core's numbers and
-names are in `DeedworkTelemetry.Events` (the caching's are in `DeedworkCachingTelemetry`). The catalog test (`TelemetryTests.Catalog`) checks that every log method of all the framework's packages (`Deedwork.Core`, `Deedwork.Core.Web`,
+names are in `DeedworkTelemetry.Events` (the caching's are in `DeedworkCachingTelemetry`). A catalog test checks that every log method of all the framework's packages (`Deedwork.Core`, `Deedwork.Core.Web`,
 `Deedwork.Core.PostgreSql`, `Deedwork.Core.Web.DevTools`) is in the catalog, that numbers and names are unique, and that each number is in the right
 range. Messaging's 7xxx has its own guard (below).
 
 ## Messaging package
 
-`Deedwork.Messaging` writes with its own log category (`Deedwork.Messaging`); the numbers are 7xxx (separate from the framework's catalog, `TelemetryTests.Catalog`
+`Deedwork.Messaging` writes with its own log category (`Deedwork.Messaging`); the numbers are 7xxx (separate from the framework's catalog; that catalog's test
 checks only the framework). The same rule: only type names, message ids, and subscriber names; the message's data and personal data are not written.
 `ErrorType` is the full type name (`System.InvalidOperationException`; the same as the core). `StackTrace` is the exception's stack trace (call
 lines only; if empty, it is a data or infrastructure error, not a code error); it is built only if the log's level is on. The framework does not write the exception message or a value into the fields an operator sees
 (`Reason`, `LastErrorType`); texts given by the application (the rejection message, the `Skip`/`Defer` reason,
-`SendResult.Reason`, the operator's reason) are stored as they are (in the row cut at the column limit, 1000 characters; the full text in the rejection event). The catalog guard (`MessagingCatalogTests`): numbers are unique and match this table
+`SendResult.Reason`, the operator's reason) are stored as they are (in the row cut at the column limit, 1000 characters; the full text in the rejection event). A catalog test checks it: numbers are unique and match this table
 one to one, there is no exception parameter, and field names are in the allowed list. Usage: [messaging.md](/messaging).
 
 | Number | Level | When | Fields |
@@ -229,7 +246,7 @@ written if nobody is listening (one enabled check per closed record).
 
 `Deedwork.Caching` writes with its own meter (`Deedwork.Caching`; the core has no cache name): `AddDeedworkCaching` registers its definition, `m.AddDeedwork()` subscribes
 (to turn it off: `o.Off(DeedworkCachingTelemetry.All)` or a single metric, e.g. `o.Off(DeedworkCachingTelemetry.Metrics.EntryCount)`).
-The single source of the names and the log id is `DeedworkCachingTelemetry`, its test is `CachingTests.NamesPinned`. The same rules apply: tags are only names bounded by code, never an id or
+The single source of the names and the log id is `DeedworkCachingTelemetry`, and a test pins them. The same rules apply: tags are only names bounded by code, never an id or
 a key value; if nobody is listening, no measurement is written. It writes no trace; it writes to the log only when the shared store cannot be reached or a value stored there cannot be read (below). Usage:
 [Caching](/caching#telemetry).
 
@@ -246,8 +263,8 @@ a key value; if nobody is listening, no measurement is written. It writes no tra
 
 ## Read trail package
 
-`Deedwork.Audit` writes with its own log category (`Deedwork.Audit`); the single source of the names and the id is `DeedworkAuditTelemetry`, its test is
-`ReadTrailTests.LogEvent`. It has no meter and no trace of its own: a query whose trail could not be written shows the result `unavailable` in its own trace record and metric,
+`Deedwork.Audit` writes with its own log category (`Deedwork.Audit`); the single source of the names and the id is `DeedworkAuditTelemetry`, and a test
+pins them. It has no meter and no trace of its own: a query whose trail could not be written shows the result `unavailable` in its own trace record and metric,
 and in the `deedwork.query.unavailable` log event the service is `audit`. Usage: [Read trail](/read-trail).
 
 | Id | Name | Level | Fields |
@@ -279,7 +296,7 @@ with the names of the sources in the description.
 
 `Deedwork.Batch` writes with its own meter (`Deedwork.Batch`, telemetry version `DeedworkBatchTelemetry.Version`, currently 1.0.0)
 and log category (`Deedwork.Batch`); the item's trace is in the core's source. The definition is `DeedworkBatchTelemetry.All`; `AddDeedworkBatch` registers it,
-the OpenTelemetry setup reads the names from there. The single source of the names and numbers is `DeedworkBatchTelemetry`; the catalog guard is `BatchTelemetryTests.Catalog`
+the OpenTelemetry setup reads the names from there. The single source of the names and numbers is `DeedworkBatchTelemetry`; a catalog test checks it
 (numbers are unique, 91xx, match this table one to one, no exception parameter, fields are allowed names). The same rules apply: tags are only names bounded by code
 (the module's context name, the outcome); the batch's id is only in the log and the trace; the item's data and personal data (the starter's claims) are nowhere.
 
@@ -322,13 +339,13 @@ names the stuck module: `the batch loop has not run a round for 21 s (module: Ro
   it opens nothing new to a person who already has access to the application's database.
 - **The application's responsibility:** the ASP.NET instrumentation package writes the query part of the address (`url.query`), and in Aspire development it turns off this
   package's own redaction (`OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION`). Because screens put the search text in the
-  query, the application must redact the values; in the sample it is `Telemetry.RedactQuery` (`?search=Redacted`), its test is
-  `TelemetryPrivacyTests`.
+  query, the application must redact the values; in the sample it is `Telemetry.RedactQuery` (`?search=Redacted`), covered
+  by a test.
 - **The exception message, also in ASP.NET's own error log:** ASP.NET writes an unhandled exception to the log with the object itself (message and stack trace);
-  the OpenTelemetry log export carries it out. In the sample a processor is added to the log pipeline before the exporter
-  (`ExceptionMessageRedaction`, in the sample host's telemetry file): the exception is removed from the record, only its type stays in the `exception.type` field;
-  if the message has entered the body, the formatted message or a field, `Redacted` is written there. If the order changes, the message leaks (its test is
-  `TelemetryPrivacyTests.ExceptionMessageRedacted`). Known cost: a very short message is also replaced where the same characters occur in unrelated text in that record.
+  the OpenTelemetry log export carries it out. In the sample a log processor is added to the log pipeline before the exporter:
+  the exception is removed from the record, only its type stays in the `exception.type` field;
+  if the message has entered the body, the formatted message or a field, `Redacted` is written there. If the order changes, the message leaks (a test
+  covers this). Known cost: a very short message is also replaced where the same characters occur in unrelated text in that record.
 - **Service name:** in the sample it is in code (`host-web`, the same as the resource name in the AppHost); the `OTEL_SERVICE_NAME` and
   `OTEL_RESOURCE_ATTRIBUTES` that Aspire provides are read later and win, the instance id (`service.instance.id`) is not generated in code.
 - **Database calls** do not appear as separate traces: the EF Core instrumentation package is currently only in a beta release, it was not adopted.

@@ -1,7 +1,7 @@
 # External data sources (Deedwork.External)
 
 Reading from another system: an exchange rate service, address validation, LDAP, another database, a file, a cloud SDK. The framework does not
-care **what** the source is. It treats the source as an input-output job with an unknown (non-deterministic) outcome and takes care of everything
+care what the source is. It treats the source as an input-output job with an unknown (non-deterministic) outcome and takes care of everything
 around it: timeout, retry, circuit breaker, concurrency limit, handling "no response" the same way on every surface, record authorization before anything
 leaves the process, telemetry. The developer writes only "how to read".
 
@@ -45,9 +45,8 @@ builder.Services.AddDeedworkExternal(builder.Configuration);
 "Deedwork": { "External": { "RateSource": { "BaseAddress": "https://rates.example.com/", "Timeout": "00:00:03" } } }
 ```
 
-A working example: the sample application's address validation (`LocalAddressSource`; its command handler is `SetDeliveryAddressHandler`): the service corrects
-the address, and the corrected address is written to the event. With `--Showcase:AddressServiceDown=true` the service does not respond, and the flow
-takes the `Unavailable` edge.
+The sample application validates delivery addresses this way: the address service corrects the address, and the command handler writes the
+corrected address to the event. When the address service does not respond, the shopping flow takes the `Unavailable` edge.
 
 ## The contract
 
@@ -90,8 +89,10 @@ The implementer promises:
 `BreakSamplingDuration` 30 s, `BreakDuration` 5 s; the defaults of .NET's standard HTTP handler) and `BaseAddress`. A value that cannot be read or is
 invalid throws `ArgumentException` during registration: in `AddDeedworkExternal` or, for a source found after it, in the module registration call that finds the source (also in a setup without a host). There is no reload while running.
 
-**Order:** `AddDeedworkExternal` can be called before or after the `AddDeedworkCore` calls (sources found later are registered with the same settings). If it is
-never called, a hosted application does not start; the error text lists the classes that were not registered.
+### Registration order
+
+You can call `AddDeedworkExternal` before or after the `AddDeedworkCore` calls (sources found later are registered with the same settings). If you
+never call it, a hosted application does not start; the error text lists the classes that were not registered.
 
 ## HttpClient
 
@@ -104,7 +105,7 @@ For a class that asks for an `HttpClient` in its constructor, the framework give
   The application's other clients are not touched.
 - To add a handler to the client, use the name: `services.AddHttpClient("RateSource").AddHttpMessageHandler<…>()`.
 
-**Status code distinction:**
+### Status code distinction
 
 | What happened | How it is counted |
 |---|---|
@@ -124,7 +125,7 @@ There is no HTTP helper package: the four rows above are written out explicitly 
 - **Another database (not the application's own context):** with its own connection, read-only; the driver's transient errors (those for which `DbException.IsTransient`
   is true) are written to `Transient` or converted to `ExternalServiceUnavailableException` in the source. The application's own database is not an
   external data source: it is read in the slice with `db`, and the pipeline's write-time check protects it.
-- **Cloud SDK:** the SDK's own retry is turned off (contract item 2). A timeout exception is already transient (`TimeoutException`).
+- **Cloud SDK:** turn off the SDK's own retry (contract item 2). A timeout exception is already transient (`TimeoutException`).
 
 ## Behavior
 

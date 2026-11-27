@@ -1,11 +1,11 @@
 # The application's book
 
-The book tells the application without reading code: which operation comes in which order, who can do it, when each rule rejects, what
+The book describes the application so you don't have to read its code: which operation comes in which order, who can do it, when each rule rejects, what
 happens by itself after an operation. It is not written by hand: it rests on the catalog and on the tables generated at build time; its examples
 come from scenarios verified by tests. It does nothing at run time: chapters and scenarios do not change the application's behaviour and cost
 nothing on the hot path.
 
-It is read in two places:
+You can read it in two places:
 
 - **In the developer tools** (`Deedwork.Core.Web.DevTools`, `app.MapDeedworkDevTools()`): `/_deedwork/book`. Like the catalog and the
   architecture page it is mapped only in the development environment and answers only requests from this machine.
@@ -109,7 +109,7 @@ public sealed class LibraryScenarios : Scenarios
 }
 ```
 
-These are the scenarios of the library on the page [Getting started](/getting-started); they compile and run in every
+These scenarios are for the library on [Getting started](/getting-started); they compile and run in every
 test run.
 
 - **Who:** `s.Person(display name, id, claims…)` a signed-in person, `s.System(name)` the system identity, `s.SignedOut()` a signed-out person.
@@ -128,7 +128,9 @@ test run.
 - **Database:** each scenario gets its own test application and temporary database (SQLite; PostgreSQL with `DEEDWORK_TEST_POSTGRES`);
   scenarios do not see each other.
 
-**The runner.** Exactly one per test assembly: it runs every scenario of the assembly (each one a test row, "{the operation's label} ·
+### The runner
+
+Each test assembly has exactly one runner: it runs every scenario of the assembly (each one a test row, "{the operation's label} ·
 {title}") and writes one record file.
 
 ```csharp
@@ -187,7 +189,9 @@ Checked at build time in a test project that references `Deedwork.Core.Testing`:
 A missing scenario is closed by writing it, not by silencing the check. The check runs in full only in a command-line build (and in CI):
 the IDE's project reference carries no rule or branch attributes.
 
-**Waiver.** When a rule's example is on another command (for example an approval that uses the shipping's rules):
+### Waiver
+
+When a rule's example is on another command (for example an approval that uses the shipping's rules):
 
 ```csharp
 [assembly: ScenarioWaiver(typeof(ApproveOrder), typeof(ShipOrderRule), nameof(ShipOrderRule.InStock), exampleOn: typeof(ShipOrder))]
@@ -304,12 +308,16 @@ dotnet build -t:DeedworkBook -p:DeedworkBookPath=../book-out
 - **The examples** are read from the project folder's `deedwork-scenarios/` records (the tool is given the project folder as the content root).
 - **Never published:** `deedwork-book/**` and `deedwork-scenarios/**` (and a custom `DeedworkBookPath`) are removed from `Content` and `None`.
 - **No file is deleted:** the tool writes only its own files. Written again into the same folder with fewer languages, an old language folder
-  stays (the root does not link to it); for a clean copy, empty the folder yourself. Why: no data is lost even if a wrong folder is given.
+  stays (the root does not link to it); for a clean copy, empty the folder yourself. The tool works this way so that no data is lost if you give it the wrong folder.
 
-**An example.** [The sample application's book](/sample-book/en/) is the static copy of the framework's sample
+### An example
+
+[The sample application's book](/sample-book/en/) is the static copy of the framework's sample
 application (course enrolment with its user and organization module), in English, made with the command under "One language" below.
 
-**One language.** The target writes every language of the application. For one language, run the tool directly with the application's
+### One language
+
+The target writes every language of the application. For one language, run the tool directly with the application's
 `deps.json` and `runtimeconfig.json` (the tool is `tools/model/Deedwork.Tools.dll` in the `Deedwork.Core` package):
 
 ```bash
@@ -318,7 +326,7 @@ dotnet exec --depsfile bin/Debug/net10.0/Shop.Web.deps.json --runtimeconfig bin/
   book bin/Debug/net10.0/Shop.Web.dll ../shop-book --language en --content-root .
 ```
 
-- `--language <code>` (can be given more than once): only these languages; a language the application does not have fails and names the
+- `--language <code>` (you can give it more than once): only these languages; a language the application does not have fails and names the
   application's languages.
 - `--content-root <folder>`: the application folder the scenario records are read from; without it the working folder. The first output line
   names the root and the number of record files (`deedwork book: content root: …, record files: 2`): if the number is 0, the examples are being
