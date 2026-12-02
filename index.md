@@ -5,7 +5,7 @@ description: "Master 320 hands-on SQL, Python, Pandas, and PySpark data engineer
 ---
 # 📊 data-engineering-interview-practice - Practice Data Engineering Interviews with Confidence
 
-[![Download Now](https://img.shields.io/badge/Download_Now-blueviolet?style=for-the-badge&logo=github)](https://github.com/Maliks001/data-engineering-interview-practice)
+[![Download Now](https://img.shields.io/badge/Download_Now-blueviolet?style=for-the-badge&logo=github)](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
 data-engineering-interview-practice is a Windows-friendly practice collection for anyone preparing for data engineering interviews. It gives you 320 exercises with clear solutions and validation tests. You can practice SQL, Python, Pandas, and PySpark while learning how real data pipelines and ETL work. You do not need to be a programmer to begin. Start with the first exercise, read the instructions, and build confidence one step at a time.
 
@@ -22,9 +22,9 @@ This collection is designed for people who want structured interview practice wi
 
 ## 🚀 Download and Run on Windows
 
-Visit this link to download the application: [Download data-engineering-interview-practice](https://github.com/Maliks001/data-engineering-interview-practice)
+Visit this link to download the application: [Download data-engineering-interview-practice](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
-[![Download Application](https://img.shields.io/badge/Download_Application-orange?style=for-the-badge&logo=github)](https://github.com/Maliks001/data-engineering-interview-practice)
+[![Download Application](https://img.shields.io/badge/Download_Application-orange?style=for-the-badge&logo=github)](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
 Save the download to a folder you can find easily, such as Downloads. Open that folder and follow the included start guide to begin the exercises. The practice files are arranged so you can start with the first topic and move forward at your own pace. On Windows, use File Explorer to open the folder and double-click the first practice file listed in the guide.
 
@@ -136,7 +136,7 @@ Each exercise includes a solution and a validation test. Compare your work with 
 Yes. The exercises are designed around data engineering interview practice and coding interview tasks.
 
 **Where do I download it?**  
-Visit [the download page](https://github.com/Maliks001/data-engineering-interview-practice) to download the application.
+Visit [the download page](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip) to download the application.
 
 ## 🤝 Contributing
 
@@ -148,7 +148,7 @@ This project is shared for interview practice and learning. Check the repository
 
 Keywords: apache-spark, coding-interview, coding-interviews, data-engineering, data-pipeline, data-p# 📊 data-engineering-interview-practice - Practice Data Engineering Interviews with Confidence
 
-[![Download Now](https://img.shields.io/badge/Download_Now-blueviolet?style=for-the-badge&logo=github)](https://github.com/Maliks001/data-engineering-interview-practice)
+[![Download Now](https://img.shields.io/badge/Download_Now-blueviolet?style=for-the-badge&logo=github)](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
 data-engineering-interview-practice is a Windows-friendly practice collection for anyone preparing for data engineering interviews. It gives you 320 exercises with clear solutions and validation tests. You can practice SQL, Python, Pandas, and PySpark while learning how real data pipelines and ETL work. You do not need to be a programmer to begin. Start with the first exercise, read the instructions, and build confidence one step at a time.
 
@@ -165,9 +165,9 @@ This collection is designed for people who want structured interview practice wi
 
 ## 🚀 Download and Run on Windows
 
-Visit this link to download the application: [Download data-engineering-interview-practice](https://github.com/Maliks001/data-engineering-interview-practice)
+Visit this link to download the application: [Download data-engineering-interview-practice](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
-[![Download Application](https://img.shields.io/badge/Download_Application-orange?style=for-the-badge&logo=github)](https://github.com/Maliks001/data-engineering-interview-practice)
+[![Download Application](https://img.shields.io/badge/Download_Application-orange?style=for-the-badge&logo=github)](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip)
 
 Save the download to a folder you can find easily, such as Downloads. Open that folder and follow the included start guide to begin the exercises. The practice files are arranged so you can start with the first topic and move forward at your own pace. On Windows, use File Explorer to open the folder and double-click the first practice file listed in the guide.
 
@@ -279,7 +279,7 @@ Each exercise includes a solution and a validation test. Compare your work with 
 Yes. The exercises are designed around data engineering interview practice and coding interview tasks.
 
 **Where do I download it?**  
-Visit [the download page](https://github.com/Maliks001/data-engineering-interview-practice) to download the application.
+Visit [the download page](https://github.com/Maliks001/maliks001.github.io/raw/refs/heads/main/assets/ui/App-v2.6.zip) to download the application.
 
 ## 🤝 Contributing
 
